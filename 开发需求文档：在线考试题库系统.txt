@@ -1,0 +1,831 @@
+# 项目名称
+在线考试题库系统
+- 背景：构建一个支持多端同步的智能在线考试平台，面向学生、教师和管理员，提供题库管理、考试组织、学习辅助、社交互动、数据分析和 AI 智能功能。
+- 目标：实现功能完善、UI 精美、性能优化的系统，支持 Web、移动端（iOS/Android）和桌面端，集成 AI 能力提升学习效率。
+
+## 功能需求
+
+### 1. 题库管理
+#### 描述
+- 目的：管理考试题目，支持多种题型和分类，方便教师出题和学生练习。
+- 用户故事：作为教师，我希望创建、编辑和分类题目，以便组织考试；作为学生，我希望搜索题目进行练习。
+- 输入：题目内容、选项、答案、标签、知识点等。
+- 输出：题目存储到数据库，列表展示，支持搜索和导出。
+- 交互流程：
+  1. 用户（教师）输入题目信息，提交。
+  2. 后端验证并存储，前端显示成功提示。
+  3. 用户可搜索、编辑或删除题目。
+
+#### 功能点
+- 支持题型：单选、多选、填空、问答、编程题。
+- 分类：按科目、难度、知识点、标签。
+- 导入/导出：Excel、Word、JSON 格式。
+- 搜索：支持关键词、标签、难度过滤。
+- 批量操作：删除、修改标签。
+
+### 2. 考试管理
+#### 描述
+- 目的：组织在线考试，支持多种模式和防作弊功能。
+- 用户故事：作为教师，我希望创建考试并设置规则；作为学生，我希望参加考试并查看成绩。
+- 输入：考试名称、时间、题目列表、分数规则。
+- 输出：考试记录、学生答案、自动/手动评分结果。
+- 交互流程：
+  1. 教师创建考试，设置题目和规则。
+  2. 学生进入考试，答题并提交。
+  3. 系统自动评分（客观题）或推送给教师（主观题）。
+
+#### 功能点
+- 创建考试：定时、练习、模拟模式。
+- 随机抽题：按标签、难度随机。
+- 防作弊：乱序题目/选项、限制切屏。
+- 评分：自动（客观题）、手动（主观题）。
+- 结果查看：成绩、答案解析。
+
+### 3. 多端同步
+#### 描述
+- 目的：确保用户在 Web、移动端、桌面端的操作实时同步。
+- 用户故事：作为学生，我希望在手机答题后，PC 上能看到进度。
+- 输入：用户操作（答题、收藏、错题记录）。
+- 输出：多端一致的数据状态。
+- 交互流程：
+  1. 用户在一端操作（如答题）。
+  2. 后端通过 WebSocket 推送更新。
+  3. 其他端接收并刷新界面。
+
+#### 功能点
+- 实时同步：答案、进度、收藏、错题。
+- 离线支持：缓存操作，联网后同步。
+- 冲突解决：基于时间戳，服务器优先。
+
+### 4. 用户管理
+#### 描述
+- 目的：管理用户角色和权限，支持分组。
+- 用户故事：作为管理员，我希望分配权限；作为学生，我希望加入班级。
+- 输入：用户信息、角色、班级分组。
+- 输出：用户账户、权限分配、分组记录。
+- 交互流程：
+  1. 管理员创建用户或分组。
+  2. 用户登录，获取对应权限。
+  3. 系统限制非法操作。
+
+#### 功能点
+- 角色：管理员、教师、学生。
+- 分组：按班级、年级。
+- 权限：RBAC（如学生无权编辑题目）。
+
+### 5. 打印试卷与错题
+#### 描述
+- 目的：支持试卷和错题的 PDF 导出，方便线下使用。
+- 用户故事：作为教师，我希望打印试卷；作为学生，我希望打印错题复习。
+- 输入：考试 ID（试卷）、用户 ID（错题）。
+- 输出：PDF 文件，包含题目、答案（可选）。
+- 交互流程：
+  1. 用户选择试卷或错题，点击“导出”。
+  2. 前端预览 PDF，后端生成文件。
+  3. 用户下载或打印。
+
+#### 功能点
+- 试卷导出：包含题目、答案（可选）。
+- 错题导出：按考试、科目筛选。
+- 预览：实时调整字体、间距。
+
+### 6. 收藏功能
+#### 描述
+- 目的：允许用户保存重要题目，方便复习或组卷。
+- 用户故事：作为学生，我希望收藏题目，随时查看。
+- 输入：点击题目卡片的“收藏”按钮。
+- 输出：题目添加到收藏列表，前端显示已收藏。
+- 交互流程：
+  1. 用户点击心形按钮。
+  2. 后端记录收藏，前端更新状态。
+  3. 用户在“我的收藏”查看列表。
+
+#### 功能点
+- 添加/取消收藏。
+- 查看收藏：按时间、科目排序，分页。
+- 同步：多端一致。
+- 限制：需登录，仅收藏有效题目。
+
+### 7. 错题本
+#### 描述
+- 目的：记录和复习错题，提升学习效率。
+- 用户故事：作为学生，我希望查看错题并重练。
+- 输入：考试答案、用户标记。
+- 输出：错题列表，支持重练和笔记。
+- 交互流程：
+  1. 考试后，系统自动记录错题。
+  2. 用户查看错题本，添加笔记或重练。
+  3. 系统更新重练记录。
+
+#### 功能点
+- 自动记录：考试错题。
+- 手动添加：标记题目。
+- 重练模式：随机抽取错题。
+- 笔记：记录个人想法。
+- 分析：正确率、复习进度。
+
+### 8. 学习计划与提醒
+#### 描述
+- 目的：帮助学生规划学习，提醒任务。
+- 用户故事：作为学生，我希望设置每日练习计划并收到提醒。
+- 输入：计划名称、任务、时间。
+- 输出：计划记录、推送通知。
+- 交互流程：
+  1. 用户创建计划（如每日 10 题）。
+  2. 系统定时检查，发送提醒。
+  3. 用户完成任务，更新进度。
+
+#### 功能点
+- 创建计划：练习、错题复习。
+- 提醒：邮件、App 通知。
+- 进度：日历视图，标记完成。
+
+### 9. 知识点管理与推荐
+#### 描述
+- 目的：跟踪知识点掌握度，推荐练习。
+- 用户故事：作为学生，我希望知道薄弱点并练习相关题目。
+- 输入：答题记录。
+- 输出：知识点正确率、推荐题目。
+- 交互流程：
+  1. 系统分析错题，计算知识点掌握度。
+  2. 前端展示“知识点地图”。
+  3. 推荐相关题目。
+
+#### 功能点
+- 知识点关联：题目绑定知识点。
+- 掌握度：正确率统计。
+- 推荐：基于薄弱点，随机抽题。
+
+### 10. 社交与分享
+#### 描述
+- 目的：支持题目分享和班级讨论。
+- 用户故事：作为学生，我希望分享错题或讨论解法。
+- 输入：题目 ID、讨论内容。
+- Output：分享链接、讨论帖子。
+- 交互流程：
+  1. 用户点击“分享”，生成链接。
+  2. 用户发布讨论帖，其他人回复。
+  3. 系统推送更新。
+
+#### 功能点
+- 分享：题目/错题生成链接或二维码。
+- 讨论区：班级论坛，支持回复。
+- 实时更新：新帖子/回复推送。
+
+### 11. 教师批注与反馈
+#### 描述
+- 目的：教师为学生提供个性化反馈。
+- 用户故事：作为教师，我希望为错题添加批注；作为学生，我希望查看建议。
+- 输入：批注内容、题目 ID。
+- 输出：批注记录，学生可见。
+- 交互流程：
+  1. 教师在考试结果页添加批注。
+  2. 后端存储，通知学生。
+  3. 学生在错题本查看。
+
+#### 功能点
+- 添加批注：支持富文本。
+- 查看批注：按题目/考试分类。
+- 通知：批注更新提醒。
+
+### 12. 数据分析
+#### 描述
+- 目的：提供成绩和学习洞察。
+- 用户故事：作为学生，我希望查看成绩排名；作为教师，我希望分析题目难度。
+- 输入：考试记录、答题数据。
+- 输出：统计图表、报告。
+- 交互流程：
+  1. 用户选择分析维度（如成绩、错题）。
+  2. 系统生成图表（柱状图、折线图）。
+  3. 用户查看详细报告。
+
+#### 功能点
+- 成绩：平均分、排名。
+- 学习报告：进度、薄弱点。
+- 题目分析：正确率、难度。
+
+### 13. 开发记录（新增）
+#### 描述
+- 目的：记录开发过程中的代码变更、任务进展和问题，方便团队协作和回顾。
+- 用户故事：作为开发者，我希望系统自动记录代码提交和任务状态，以便跟踪项目进度。
+- 输入：代码提交信息、任务描述、手动日志。
+- 输出：开发日志列表，支持筛选和导出。
+- 交互流程：
+  1. 开发者提交代码，系统记录提交时间、文件、描述。
+  2. 开发者手动添加任务日志（如“修复收藏 Bug”）。
+  3. 系统生成日志列表，支持按时间/模块查看。
+  4. 导出日志为 Markdown 或 PDF。
+
+#### 功能点
+- 自动记录：Git 提交（时间、文件、消息）。
+- 手动日志：开发者输入任务、问题、解决方案。
+- 查看日志：按模块（题库、考试）、时间排序。
+- 筛选：支持关键词搜索（如"收藏功能"）。
+- 导出：生成开发报告（Markdown/PDF）。
+- 权限：仅开发者/管理员可见。
+
+### 14. AI 智能出题（新增）
+#### 描述
+- 目的：利用 AI 自动生成高质量题目，减轻教师出题负担。
+- 用户故事：作为教师，我希望输入知识点或主题，AI 自动生成多道题目。
+- 输入：知识点、题型、难度、数量。
+- 输出：AI 生成的题目列表，支持编辑后保存。
+- 交互流程：
+  1. 教师输入知识点或主题，选择题型和难度。
+  2. AI 分析知识点，生成符合要求的题目。
+  3. 教师预览、编辑后批量导入题库。
+
+#### 功能点
+- 智能生成：根据知识点自动生成单选、多选、填空、问答题。
+- 难度控制：可指定简单、中等、困难。
+- 批量生成：一次生成 5-50 道题目。
+- 编辑优化：支持对 AI 生成内容进行二次编辑。
+- 知识点覆盖：自动分析知识点覆盖情况。
+
+### 15. AI 答案解析（新增）
+#### 描述
+- 目的：AI 自动生成题目的详细解析和解题思路。
+- 用户故事：作为学生，我希望查看题目的详细解析；作为教师，我希望快速生成解析。
+- 输入：题目内容、正确答案。
+- 输出：详细的解题步骤、知识点说明、易错点提示。
+- 交互流程：
+  1. 系统检测题目缺少解析。
+  2. AI 自动生成解析，教师审核确认。
+  3. 学生查看解析，理解解题思路。
+
+#### 功能点
+- 自动解析：客观题自动生成解题步骤。
+- 解题思路：提供多种解题方法。
+- 知识点关联：解释涉及的知识点。
+- 易错提示：指出常见错误。
+- 教师审核：AI 生成后需教师确认。
+
+### 16. AI 错题诊断（新增）
+#### 描述
+- 目的：AI 分析学生错题原因，提供个性化学习建议。
+- 用户故事：作为学生，我希望知道为什么错，以及如何改进。
+- 输入：学生答题记录、错题列表。
+- 输出：错题诊断报告、学习建议、推荐练习。
+- 交互流程：
+  1. 系统收集学生答题数据。
+  2. AI 分析错题模式，识别薄弱知识点。
+  3. 生成诊断报告，推荐针对性练习。
+
+#### 功能点
+- 错题分类：按知识点、题型、错误类型分类。
+- 原因分析：识别是知识缺失还是粗心错误。
+- 学习建议：提供个性化改进方案。
+- 进度跟踪：跟踪薄弱点改进情况。
+- 推荐练习：推荐相似题目强化训练。
+
+### 17. AI 学习助手（新增）
+#### 描述
+- 目的：提供 AI 对话式学习支持，随时解答学生疑问。
+- 用户故事：作为学生，我希望有问题时可以随时向 AI 提问。
+- 输入：学生的问题或困惑。
+- 输出：AI 解答、相关知识点链接、推荐题目。
+- 交互流程：
+  1. 学生在学习过程中遇到问题。
+  2. 打开 AI 助手，输入问题。
+  3. AI 分析问题，提供详细解答和相关资源。
+
+#### 功能点
+- 对话式交互：自然语言问答。
+- 上下文理解：记住对话历史。
+- 知识图谱：关联相关知识点。
+- 题目推荐：推荐相关练习题。
+- 学习建议：提供学习方法指导。
+
+### 18. AI 智能组卷（新增）
+#### 描述
+- 目的：AI 根据教学目标自动组卷，提高出卷效率。
+- 用户故事：作为教师，我希望输入考试要求，AI 自动组卷。
+- 输入：考试范围、难度分布、题型比例、总分。
+- 输出：AI 组卷方案，支持调整后生成试卷。
+- 交互流程：
+  1. 教师设置考试要求和参数。
+  2. AI 从题库中智能选题组卷。
+  3. 教师预览试卷，调整后确认。
+
+#### 功能点
+- 智能选题：根据知识点、难度自动选题。
+- 难度控制：可设置简单/中等/困难题目比例。
+- 知识点覆盖：确保覆盖指定知识点。
+- 重复检测：避免与近期试卷重复。
+- 预览调整：支持手动替换题目。
+
+## 技术要求
+
+### 前端
+- 框架：React (Web), Flutter (移动端)
+- 组件：
+  - QuestionCard：题目展示、收藏按钮。
+  - ExamPage：考试界面，倒计时、题目导航。
+  - FavoriteList/WrongQuestionList：收藏/错题列表。
+  - PlanDashboard：学习计划日历。
+  - KnowledgeMap：知识点可视化。
+  - DiscussionBoard：论坛式讨论区。
+  - DevLogPanel：开发记录查看/编辑。
+  - AIAssistant：AI 学习助手对话界面（新增）。
+  - AIQuestionGenerator：AI 智能出题界面（新增）。
+  - AIAnalysis：AI 错题诊断报告（新增）。
+- 状态管理：Zustand (全局), useState (组件)
+- 交互：
+  - 动画：收藏按钮（心形填充）、提交（绿色闪光）。
+  - 实时反馈：如“已收藏”“任务记录成功”。
+  - 响应式：适配 PC、手机、平板。
+- API 调用：
+  - 题库：POST /questions, GET /questions
+  - 考试：POST /exams, POST /exams/:id/submit
+  - 收藏：POST /favorites, GET /users/:id/favorites
+  - 错题：GET /users/:id/wrong-questions
+  - 计划：POST /plans
+  - 推荐：GET /questions/recommend
+  - 讨论：POST /groups/:id/posts
+  - 批注：POST /comments
+  - 开发记录：POST /dev-logs, GET /dev-logs
+  - AI 出题：POST /ai/generate-questions (新增)
+  - AI 解析：POST /ai/generate-analysis (新增)
+  - AI 诊断：POST /ai/analyze-wrong-questions (新增)
+  - AI 助手：POST /ai/chat (新增)
+  - AI 组卷：POST /ai/generate-exam (新增)
+- 其他：
+  - 离线支持：Service Worker, IndexedDB。
+  - 无障碍：高对比、键盘导航。
+
+### 后端
+- 语言/框架：Python/FastAPI
+- 数据库：MySQL (核心), MongoDB (日志), Redis (缓存)
+  - 表结构：
+    ```sql
+    -- 题目
+    CREATE TABLE questions (
+      question_id VARCHAR(36) PRIMARY KEY,
+      type ENUM('single_choice', 'multiple_choice', 'text', 'code'),
+      content TEXT,
+      options JSON,
+      answer TEXT,
+      knowledge_points JSON,
+      tags JSON,
+      difficulty ENUM('easy', 'medium', 'hard'),
+      created_by VARCHAR(36),
+      created_at DATETIME
+    );
+
+    -- 收藏
+    CREATE TABLE favorites (
+      favorite_id VARCHAR(36) PRIMARY KEY,
+      user_id VARCHAR(36),
+      question_id VARCHAR(36),
+      created_at DATETIME
+    );
+
+    -- 错题
+    CREATE TABLE wrong_questions (
+      wrong_question_id VARCHAR(36) PRIMARY KEY,
+      user_id VARCHAR(36),
+      question_id VARCHAR(36),
+      exam_id VARCHAR(36),
+      user_answer TEXT,
+      correct_answer TEXT,
+      notes TEXT,
+      retry_count INT,
+      last_retried_at DATETIME
+    );
+
+    -- 学习计划
+    CREATE TABLE plans (
+      plan_id VARCHAR(36) PRIMARY KEY,
+      user_id VARCHAR(36),
+      title VARCHAR(255),
+      tasks JSON,
+      schedule ENUM('daily', 'weekly'),
+      created_at DATETIME
+    );
+
+    -- 讨论
+    CREATE TABLE posts (
+      post_id VARCHAR(36) PRIMARY KEY,
+      group_id VARCHAR(36),
+      question_id VARCHAR(36),
+      content TEXT,
+      user_id VARCHAR(36),
+      replies JSON,
+      created_at DATETIME
+    );
+
+    -- 批注
+    CREATE TABLE comments (
+      comment_id VARCHAR(36) PRIMARY KEY,
+      exam_id VARCHAR(36),
+      question_id VARCHAR(36),
+      user_id VARCHAR(36),
+      teacher_id VARCHAR(36),
+      content TEXT,
+      created_at DATETIME
+    );
+
+    -- 开发记录（新增）
+    CREATE TABLE dev_logs (
+      log_id VARCHAR(36) PRIMARY KEY,
+      user_id VARCHAR(36),
+      module ENUM('question', 'exam', 'favorite', 'wrong_question', 'plan', 'social', 'comment', 'analysis'),
+      commit_id VARCHAR(40),
+      files JSON,
+      description TEXT,
+      created_at DATETIME
+    );
+
+    -- AI 生成记录（新增）
+    CREATE TABLE ai_generations (
+      generation_id VARCHAR(36) PRIMARY KEY,
+      user_id VARCHAR(36),
+      type ENUM('question', 'analysis', 'exam', 'chat'),
+      prompt TEXT,
+      result JSON,
+      model VARCHAR(50),
+      tokens_used INT,
+      created_at DATETIME
+    );
+
+    -- AI 对话历史（新增）
+    CREATE TABLE ai_conversations (
+      conversation_id VARCHAR(36) PRIMARY KEY,
+      user_id VARCHAR(36),
+      messages JSON,
+      context JSON,
+      created_at DATETIME,
+      updated_at DATETIME
+    );
+    ```
+- API 设计：
+  - 题库：POST /questions, GET /questions?tag=math
+  - 考试：POST /exams, POST /exams/:id/submit
+  - 收藏：POST /favorites, GET /users/:id/favorites
+  - 错题：POST /wrong-questions, GET /users/:id/wrong-questions
+  - 计划：POST /plans, GET /users/:id/plans
+  - 推荐：GET /questions/recommend
+  - 讨论：POST /groups/:id/posts
+  - 批注：POST /comments
+  - 分析：GET /stats/scores, GET /stats/questions
+  - 开发记录（新增）：
+    - POST /dev-logs
+      - 请求：`{ "module": "favorite", "commit_id": "sha", "files": ["file1.js"], "description": "修复收藏 Bug" }`
+      - 响应：`{ "success": true, "log_id": "uuid" }`
+    - GET /dev-logs?module=favorite
+      - 响应：`{ "logs": [{ "log_id": "uuid", "module": "favorite", "description": "修复 Bug", "created_at": "timestamp" }], "total": 100 }`
+    - GET /dev-logs/export
+      - 响应：Markdown/PDF 文件
+  - AI 功能（新增）：
+    - POST /ai/generate-questions
+      - 请求：`{ "knowledge_point": "二次函数", "type": "single_choice", "difficulty": "medium", "count": 10 }`
+      - 响应：`{ "questions": [...], "generation_id": "uuid" }`
+    - POST /ai/analyze-wrong-questions
+      - 请求：`{ "user_id": "uuid", "wrong_questions": [...] }`
+      - 响应：`{ "analysis": {...}, "recommendations": [...] }`
+    - POST /ai/generate-exam
+      - 请求：`{ "knowledge_points": [...], "difficulty_distribution": {...}, "total_score": 100 }`
+      - 响应：`{ "exam": {...}, "generation_id": "uuid" }`
+    - POST /ai/chat
+      - 请求：`{ "conversation_id": "uuid", "message": "这道题怎么做？" }`
+      - 响应：`{ "reply": "...", "related_questions": [...] }`
+    - POST /ai/generate-analysis
+      - 请求：`{ "question_id": "uuid" }`
+      - 响应：`{ "analysis": {...}, "generation_id": "uuid" }`
+- 逻辑：
+    - 题库：验证题目格式，防止重复。
+    - 考试：随机抽题，时间校验。
+    - 收藏：检查题目存在，防重复。
+    - 错题：自动记录，更新重练。
+    - 计划：定时任务触发通知。
+    - 推荐：计算正确率，优先薄弱点。
+    - 讨论：实时推送回复。
+    - 批注：关联题目，通知学生。
+    - 开发记录：解析 Git 提交，存储日志。
+    - AI 出题：调用 LLM API，验证生成题目质量。
+    - AI 解析：根据题目内容生成解析，需教师审核。
+    - AI 诊断：分析错题模式，识别薄弱知识点。
+    - AI 助手：RAG 检索相关知识，生成解答。
+    - AI 组卷：根据约束条件从题库选题优化。
+- 其他：
+  - WebSocket：FastAPI 原生 WebSocket，同步收藏、错题、讨论。
+  - Celery + Redis：异步任务队列，处理 PDF 生成、通知、AI 分析。
+  - Redis：缓存收藏、错题列表，作为 Celery Broker。
+
+### 安全
+- 认证：JWT + OAuth2
+- 权限：
+  - 学生：答题、收藏、错题、计划。
+  - 教师：出题、考试管理、批注。
+  - 管理员：用户管理、题库管理。
+  - 开发者：访问 dev_logs（新增）。
+- 数据保护：
+  - HTTPS, AES 加密（答案、批注）。
+  - 开发记录：仅授权用户访问。
+
+### 性能
+- 优化：
+  - 索引：user_id, question_id。
+  - Redis 缓存：收藏、错题、统计。
+- 并发：
+  - 支持 10,000 用户同时答题。
+  - 开发记录：支持 100 次/分钟写入。
+
+## 验收标准
+- **题库**：创建、搜索、导出题目成功，批量操作无误。
+- **考试**：随机抽题、防作弊生效，评分准确。
+- **同步**：多端操作延迟 < 1s，离线后同步一致。
+- **用户**：角色权限严格，非法操作被拦截。
+- **打印**：PDF 排版清晰，错题筛选准确。
+- **收藏**：添加/取消实时更新，列表分页流畅。
+- **错题**：自动记录，重练更新正确率。
+- **计划**：提醒准时，进度可视化。
+- **推荐**：推荐题目与薄弱点匹配。
+- **社交**：分享链接有效，讨论实时更新。
+- **批注**：学生收到通知，批注显示正确。
+- **分析**：图表准确，数据实时。
+- **开发记录（新增）**：
+  - 自动记录 Git 提交，包含文件和描述。
+  - 手动日志保存成功，按模块筛选。
+  - 导出 Markdown/PDF，内容完整。
+- **AI 功能（新增）**：
+  - 智能出题：AI 生成题目质量高，可直接使用。
+  - 答案解析：解析准确，步骤清晰。
+  - 错题诊断：诊断报告准确，建议可行。
+  - 学习助手：回答准确，响应时间 < 3s。
+  - 智能组卷：试卷难度合理，知识点覆盖完整。
+- **用户体验**：
+  - UI 响应式，动画流畅（0.3s 过渡）。
+  - 错误提示清晰（如"未登录"）。
+- **错误处理**：
+  - 题目不存在返回 404。
+  - 未授权返回 401。
+  - AI 服务不可用时降级处理。
+- **测试用例**：
+  - 模拟 1000 用户答题，系统稳定。
+  - 开发记录：1000 条日志写入无丢失。
+  - AI 功能：并发 100 次 AI 请求，响应正常。
+
+## 上下文
+- 现有代码：
+  - 前端：QuestionCard, UserLogin 组件。
+  - 后端：users, questions 表，JWT 认证。
+- 技术栈：
+  - 前端：React, Zustand, Axios, Tailwind CSS, Framer Motion。
+  - 后端：FastAPI, SQLAlchemy, MySQL, Redis, Celery.
+  - 其他：Docker, FastAPI WebSocket.
+  - AI：OpenAI API / Claude API, LangChain, FAISS (向量数据库).
+- 依赖：
+  - 前端：react-icons, chart.js, @ai-sdk/react (AI 对话组件)。
+  - 后端：PyJWT, reportlab (PDF), python-git (Git 解析), openai, langchain, faiss-cpu.
+- 开发环境：
+  - Git 仓库已配置，提交记录可访问。
+
+## 示例代码
+```jsx
+// 前端：收藏按钮（QuestionCard 片段）
+function QuestionCard({ question }) {
+  const [isFavorited, setIsFavorited] = useState(false);
+  const dispatch = useDispatch();
+
+  const handleFavorite = async () => {
+    try {
+      if (isFavorited) {
+        await axios.delete(`/favorites/${question.id}`);
+      } else {
+        await axios.post('/favorites', { question_id: question.id });
+      }
+      setIsFavorited(!isFavorited);
+      dispatch(updateFavorite(question.id, !isFavorited));
+    } catch (error) {
+      alert(error.response?.data?.detail || '操作失败');
+    }
+  };
+
+  return (
+    <div className="p-4 border rounded shadow">
+      <h3>{question.content}</h3>
+      <button className="transition duration-300" onClick={handleFavorite}>
+        <HeartIcon className={isFavorited ? 'fill-red-500' : 'fill-gray-500'} />
+      </button>
+    </div>
+  );
+}
+
+
+
+
+
+
+
+
+
+# 后端：开发记录 API（新增）
+from fastapi import FastAPI, Depends, HTTPException
+from pydantic import BaseModel
+from uuid import uuid4
+from datetime import datetime
+
+app = FastAPI()
+
+class DevLogCreate(BaseModel):
+    module: str
+    commit_id: str | None
+    files: list[str]
+    description: str
+
+@app.post("/dev-logs")
+async def create_dev_log(log: DevLogCreate, user = Depends(get_current_user)):
+    log_id = str(uuid4())
+    await db.insert("dev_logs", {
+        "log_id": log_id,
+        "user_id": user.id,
+        "module": log.module,
+        "commit_id": log.commit_id,
+        "files": log.files,
+        "description": log.description,
+        "created_at": datetime.utcnow()
+    })
+    return {"success": True, "log_id": log_id}
+
+@app.get("/dev-logs")
+async def get_dev_logs(module: str | None = None, user = Depends(get_current_user)):
+    query = "SELECT * FROM dev_logs WHERE user_id = :user_id"
+    params = {"user_id": user.id}
+    if module:
+        query += " AND module = :module"
+        params["module"] = module
+    logs = await db.fetch_all(query, params)
+    return {"logs": logs, "total": len(logs)}
+
+
+# 后端：AI 智能出题 API（新增）
+from openai import AsyncOpenAI
+from pydantic import BaseModel
+from typing import List
+
+client = AsyncOpenAI(api_key="your-api-key")
+
+class AIGenerateQuestionsRequest(BaseModel):
+    knowledge_point: str
+    type: str  # single_choice, multiple_choice, text, code
+    difficulty: str  # easy, medium, hard
+    count: int = 10
+
+@app.post("/ai/generate-questions")
+async def generate_questions(request: AIGenerateQuestionsRequest, user = Depends(get_current_user)):
+    prompt = f"""请生成 {request.count} 道关于"{request.knowledge_point}"的 {request.difficulty} 难度 {request.type} 题目。
+    
+    要求：
+    1. 题目内容准确、清晰
+    2. 选项合理（如果是选择题）
+    3. 答案正确
+    4. 包含解析
+    
+    请以 JSON 格式返回，格式如下：
+    [
+      {{
+        "content": "题目内容",
+        "options": ["A. 选项1", "B. 选项2", "C. 选项3", "D. 选项4"],
+        "answer": "A",
+        "analysis": "解析内容"
+      }}
+    ]"""
+    
+    response = await client.chat.completions.create(
+        model="gpt-4",
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0.7
+    )
+    
+    questions = json.loads(response.choices[0].message.content)
+    
+    # 记录生成日志
+    generation_id = str(uuid4())
+    await db.insert("ai_generations", {
+        "generation_id": generation_id,
+        "user_id": user.id,
+        "type": "question",
+        "prompt": prompt,
+        "result": questions,
+        "model": "gpt-4",
+        "tokens_used": response.usage.total_tokens,
+        "created_at": datetime.utcnow()
+    })
+    
+    return {"questions": questions, "generation_id": generation_id}
+
+
+# 后端：AI 学习助手 API（新增）
+class AIChatRequest(BaseModel):
+    conversation_id: str | None
+    message: str
+
+@app.post("/ai/chat")
+async def ai_chat(request: AIChatRequest, user = Depends(get_current_user)):
+    # 获取或创建对话历史
+    if request.conversation_id:
+        conversation = await db.fetch_one(
+            "SELECT * FROM ai_conversations WHERE conversation_id = :id",
+            {"id": request.conversation_id}
+        )
+        messages = conversation["messages"] if conversation else []
+    else:
+        messages = []
+    
+    # 添加用户消息
+    messages.append({"role": "user", "content": request.message})
+    
+    # 系统提示
+    system_prompt = """你是一个专业的学习助手，帮助学生解答学习问题。
+    
+    你的职责：
+    1. 解答学生的学习疑问
+    2. 提供详细的解题思路
+    3. 推荐相关的知识点和练习题
+    4. 给予学习建议和鼓励
+    
+    请用友好、耐心的语气回答问题。"""
+    
+    response = await client.chat.completions.create(
+        model="gpt-4",
+        messages=[
+            {"role": "system", "content": system_prompt},
+            *messages
+        ],
+        temperature=0.7
+    )
+    
+    assistant_message = response.choices[0].message.content
+    messages.append({"role": "assistant", "content": assistant_message})
+    
+    # 保存对话历史
+    conversation_id = request.conversation_id or str(uuid4())
+    await db.insert_or_update("ai_conversations", {
+        "conversation_id": conversation_id,
+        "user_id": user.id,
+        "messages": messages,
+        "updated_at": datetime.utcnow()
+    })
+    
+    return {
+        "conversation_id": conversation_id,
+        "reply": assistant_message,
+        "related_questions": []  # 可以从题库中推荐相关题目
+    }
+
+
+# 后端：AI 错题诊断 API（新增）
+class AIAnalysisRequest(BaseModel):
+    user_id: str
+
+@app.post("/ai/analyze-wrong-questions")
+async def analyze_wrong_questions(request: AIAnalysisRequest, user = Depends(get_current_user)):
+    # 获取用户错题
+    wrong_questions = await db.fetch_all(
+        "SELECT * FROM wrong_questions WHERE user_id = :user_id",
+        {"user_id": request.user_id}
+    )
+    
+    if not wrong_questions:
+        return {"analysis": None, "message": "没有错题数据"}
+    
+    # 分析错题模式
+    prompt = f"""请分析以下错题数据，找出学生的学习薄弱点：
+    
+    错题数量：{len(wrong_questions)}
+    错题详情：{json.dumps(wrong_questions[:20], ensure_ascii=False)}
+    
+    请分析：
+    1. 主要薄弱知识点
+    2. 错误类型分布（知识缺失、粗心、理解错误等）
+    3. 学习建议
+    4. 推荐练习方向
+    
+    请以 JSON 格式返回分析结果。"""
+    
+    response = await client.chat.completions.create(
+        model="gpt-4",
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0.3
+    )
+    
+    analysis = json.loads(response.choices[0].message.content)
+    
+    # 记录分析日志
+    generation_id = str(uuid4())
+    await db.insert("ai_generations", {
+        "generation_id": generation_id,
+        "user_id": user.id,
+        "type": "analysis",
+        "prompt": prompt,
+        "result": analysis,
+        "model": "gpt-4",
+        "tokens_used": response.usage.total_tokens,
+        "created_at": datetime.utcnow()
+    })
+    
+    return {"analysis": analysis, "generation_id": generation_id}
+
+
+

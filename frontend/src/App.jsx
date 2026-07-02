@@ -1,0 +1,59 @@
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
+import { Toaster } from 'react-hot-toast'
+import { useAuthStore } from './stores/authStore'
+import Layout from './components/Layout'
+import Login from './pages/Login'
+import Register from './pages/Register'
+import Dashboard from './pages/Dashboard'
+import QuestionBank from './pages/QuestionBank'
+import ExamList from './pages/ExamList'
+import ExamPage from './pages/ExamPage'
+import Favorites from './pages/Favorites'
+import WrongQuestions from './pages/WrongQuestions'
+import StudyPlan from './pages/StudyPlan'
+import AIAssistant from './pages/AIAssistant'
+import Profile from './pages/Profile'
+import Analytics from './pages/Analytics'
+import Comments from './pages/Comments'
+import KnowledgePoints from './pages/KnowledgePoints'
+import Social from './pages/Social'
+import DevLogs from './pages/DevLogs'
+
+function ProtectedRoute({ children }) {
+  const { isAuthenticated } = useAuthStore()
+  return isAuthenticated ? children : <Navigate to="/login" />
+}
+
+function App() {
+  return (
+    <Router>
+      <Toaster position="top-right" />
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/" element={
+          <ProtectedRoute>
+            <Layout />
+          </ProtectedRoute>
+        }>
+          <Route index element={<Dashboard />} />
+          <Route path="questions" element={<QuestionBank />} />
+          <Route path="exams" element={<ExamList />} />
+          <Route path="exams/:id" element={<ExamPage />} />
+          <Route path="favorites" element={<Favorites />} />
+          <Route path="wrong-questions" element={<WrongQuestions />} />
+          <Route path="study-plan" element={<StudyPlan />} />
+          <Route path="ai-assistant" element={<AIAssistant />} />
+          <Route path="analytics" element={<Analytics />} />
+          <Route path="comments" element={<Comments />} />
+          <Route path="knowledge-points" element={<KnowledgePoints />} />
+          <Route path="social" element={<Social />} />
+          <Route path="dev-logs" element={<DevLogs />} />
+          <Route path="profile" element={<Profile />} />
+        </Route>
+      </Routes>
+    </Router>
+  )
+}
+
+export default App
