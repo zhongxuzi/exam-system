@@ -73,7 +73,8 @@ export default function AIAssistant() {
         loadConversations()
       }
     } catch (e) {
-      // 移除刚加的用户消息（可选保留）
+      setMessages(prev => prev.slice(0, -1))
+      toast.error('发送失败，请重试')
     } finally {
       setSending(false)
     }
@@ -106,7 +107,7 @@ export default function AIAssistant() {
                 }`}
               >
                 <FiMessageSquare className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                <span className="line-clamp-2 break-all">{c.title || '未命名对话'}</span>
+                <span className="line-clamp-2 break-all">{c.last_message ? c.last_message.slice(0, 30) : '新对话'}</span>
               </button>
             ))
           )}

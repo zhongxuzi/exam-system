@@ -5,10 +5,10 @@ import api from '../services/api'
 import toast from 'react-hot-toast'
 
 const typeLabel = {
-  single: '单选题',
-  multiple: '多选题',
-  judge: '判断题',
-  text: '主观题'
+  single_choice: '单选题',
+  multiple_choice: '多选题',
+  text: '主观题',
+  code: '编程题'
 }
 
 const difficultyLabel = {
@@ -90,7 +90,15 @@ export default function WrongQuestions() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-gray-900">错题本</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-gray-900">错题本</h1>
+        <button
+          onClick={() => window.print()}
+          className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm"
+        >
+          打印错题
+        </button>
+      </div>
 
       <div className="bg-white rounded-lg shadow p-4 flex flex-wrap gap-3">
         <select
@@ -99,10 +107,10 @@ export default function WrongQuestions() {
           className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
         >
           <option value="">全部题型</option>
-          <option value="single">单选题</option>
-          <option value="multiple">多选题</option>
-          <option value="judge">判断题</option>
+          <option value="single_choice">单选题</option>
+          <option value="multiple_choice">多选题</option>
           <option value="text">主观题</option>
+          <option value="code">编程题</option>
         </select>
         <select
           value={filterDifficulty}

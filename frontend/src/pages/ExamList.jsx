@@ -8,14 +8,14 @@ import toast from 'react-hot-toast'
 
 const statusLabel = {
   draft: '草稿',
-  published: '进行中',
+  published: '已发布',
   archived: '已归档'
 }
 
 const statusColor = {
   draft: 'bg-gray-100 text-gray-600',
   published: 'bg-green-100 text-green-700',
-  archived: 'bg-yellow-100 text-yellow-700'
+  archived: 'bg-gray-100 text-gray-500'
 }
 
 export default function ExamList() {
@@ -23,6 +23,18 @@ export default function ExamList() {
   const isTeacher = user?.role === 'teacher' || user?.role === 'admin'
   const [exams, setExams] = useState([])
   const [loading, setLoading] = useState(true)
+  const [showForm, setShowForm] = useState(false)
+  const [allQuestions, setAllQuestions] = useState([])
+  const [selectedQids, setSelectedQids] = useState([])
+  const [form, setForm] = useState({
+    title: '',
+    description: '',
+    duration: 60,
+    total_score: 100,
+    start_time: '',
+    end_time: ''
+  })
+  const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
     load()
@@ -38,13 +50,55 @@ export default function ExamList() {
     }
   }
 
+  const loadQuestions = async () => {
+    try {
+      const res = await api.get('/questions')
+      setAllQuestions(Array.isArray(res.data) ? res.data : [])
+    } catch (e) {}
+  }
+
+  const openCreate = () => {
+    setForm({ title: '', description: '', duration: 60, total_score: 100, start_time: '', end_time: '' })
+    setSelectedQids([])
+    loadQuestions()
+    setShowForm(true)
+  }
+
+  const toggleQuestion = (qid) => {
+    setSelectedQids(prev => prev.includes(qid) ? prev.filter(id => id !== qid) : [...prev, qid])
+  }
+
+  const submitForm = async (e) => {
+    e.preventDefault()
+    if (selectedQids.length === 0) { toast.error('请至少选择一道题目'); return }
+    setSubmitting(true)
+    try {
+      const perScore = Math.floor(form.total_score / selectedQids.length)
+      const question_scores = {}
+      selectedQids.forEach((qid, i) => { question_scores[qid] = i === 0 ? perScore + (form.total_score - perScore * selectedQids.length) : perScore })
+      await api.post('/exams', {
+        title: form.title,
+        description: form.description,
+        duration: Number(form.duration),
+        total_score: Number(form.total_score),
+        question_ids: selectedQids,
+        question_scores,
+        start_time: form.start_time || null,
+        end_time: form.end_time || null
+      })
+      toast.success('考试创建成功')
+      setShowForm(false)
+      load()
+    } catch (e) {} finally { setSubmitting(false) }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-900">考试列表</h1>
         {isTeacher && (
           <button
-            onClick={() => toast('创建考试功能开发中')}
+            onClick={openCreate}
             className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
           >
             <FiPlus className="w-4 h-4" /> 创建考试
@@ -86,14 +140,78 @@ export default function ExamList() {
                   <FiAward className="w-4 h-4" /> {exam.total_score}分
                 </div>
               </div>
-              <Link
-                to={`/exams/${exam.exam_id}`}
-                className="flex items-center justify-center gap-2 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
-              >
-                <FiPlayCircle className="w-4 h-4" /> 开始考试
-              </Link>
+              {exam.status === 'published' ? (
+                <Link
+                  to={`/exams/${exam.exam_id}`}
+                  className="flex items-center justify-center gap-2 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+                >
+                  <FiPlayCircle className="w-4 h-4" /> 开始考试
+                </Link>
+              ) : (
+                <div className="flex items-center justify-center gap-2 py-2 bg-gray-100 text-gray-400 rounded-lg cursor-not-allowed">
+                  <FiPlayCircle className="w-4 h-4" />
+                  {exam.status === 'draft' ? '未发布' : '已归档'}
+                </div>
+              )}
             </motion.div>
           ))}
+        </div>
+      )}
+      {showForm && (
+        <div className="fixed inset-0 z-50 bg-black bg-opacity-40 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+            <form onSubmit={submitForm} className="p-6 space-y-4">
+              <h2 className="text-xl font-bold text-gray-900">创建考试</h2>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2">
+                  <label className="block text-sm text-gray-700 mb-1">考试标题 *</label>
+                  <input value={form.title} onChange={e => setForm({...form, title: e.target.value})} required className="w-full px-3 py-2 border border-gray-300 rounded-lg" />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-sm text-gray-700 mb-1">考试描述</label>
+                  <textarea value={form.description} onChange={e => setForm({...form, description: e.target.value})} rows={2} className="w-full px-3 py-2 border border-gray-300 rounded-lg" />
+                </div>
+                <div>
+                  <label className="block text-sm text-gray-700 mb-1">考试时长（分钟）</label>
+                  <input type="number" min="1" value={form.duration} onChange={e => setForm({...form, duration: e.target.value})} className="w-full px-3 py-2 border border-gray-300 rounded-lg" />
+                </div>
+                <div>
+                  <label className="block text-sm text-gray-700 mb-1">总分</label>
+                  <input type="number" min="1" value={form.total_score} onChange={e => setForm({...form, total_score: e.target.value})} className="w-full px-3 py-2 border border-gray-300 rounded-lg" />
+                </div>
+                <div>
+                  <label className="block text-sm text-gray-700 mb-1">开始时间</label>
+                  <input type="datetime-local" value={form.start_time} onChange={e => setForm({...form, start_time: e.target.value})} className="w-full px-3 py-2 border border-gray-300 rounded-lg" />
+                </div>
+                <div>
+                  <label className="block text-sm text-gray-700 mb-1">结束时间</label>
+                  <input type="datetime-local" value={form.end_time} onChange={e => setForm({...form, end_time: e.target.value})} className="w-full px-3 py-2 border border-gray-300 rounded-lg" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm text-gray-700 mb-2">选择题目 * (已选 {selectedQids.length} 题)</label>
+                {allQuestions.length === 0 ? (
+                  <p className="text-sm text-gray-400">暂无可用题目，请先在题库中添加</p>
+                ) : (
+                  <div className="max-h-48 overflow-y-auto border border-gray-200 rounded-lg divide-y">
+                    {allQuestions.map(q => (
+                      <label key={q.question_id} className="flex items-center gap-3 px-3 py-2 hover:bg-gray-50 cursor-pointer">
+                        <input type="checkbox" checked={selectedQids.includes(q.question_id)} onChange={() => toggleQuestion(q.question_id)} />
+                        <span className="flex-1 text-sm text-gray-800 truncate">{q.content}</span>
+                        <span className="text-xs text-gray-500 shrink-0">{q.type === 'single_choice' ? '单选' : q.type === 'multiple_choice' ? '多选' : q.type === 'text' ? '主观' : '编程'}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowForm(false)} className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">取消</button>
+                <button type="submit" disabled={submitting} className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50">
+                  {submitting ? '创建中...' : '创建考试'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

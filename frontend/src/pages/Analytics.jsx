@@ -67,20 +67,20 @@ export default function Analytics() {
   const loadData = async () => {
     setLoading(true)
     try {
-      const [ov, sc, di, kp, tr] = await Promise.all([
+      const [ov, sc, di, kp, tr] = await Promise.allSettled([
         api.get('/stats/overview'),
         api.get('/stats/scores', { params: { days } }),
         api.get('/stats/difficulty'),
         api.get('/stats/knowledge-points'),
         api.get('/stats/trend', { params: { days } })
       ])
-      setOverview(ov.data)
-      setScoresData(sc.data)
-      setDifficulty(di.data)
-      setKnowledgePoints(Array.isArray(kp.data) ? kp.data : [])
-      setTrend(Array.isArray(tr.data) ? tr.data : [])
+      if (ov.status === 'fulfilled') setOverview(ov.value.data)
+      if (sc.status === 'fulfilled') setScoresData(sc.value.data)
+      if (di.status === 'fulfilled') setDifficulty(di.value.data)
+      if (kp.status === 'fulfilled') setKnowledgePoints(Array.isArray(kp.value.data) ? kp.value.data : [])
+      if (tr.status === 'fulfilled') setTrend(Array.isArray(tr.value.data) ? tr.value.data : [])
     } catch (e) {
-      toast.error('加载统计数据失败')
+      // handled
     } finally {
       setLoading(false)
     }
@@ -256,7 +256,7 @@ export default function Analytics() {
           <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
             <FiBarChart2 className="w-5 h-5 text-primary-600" /> 分数分布
           </h2>
-          {distributionLabels.length === 0 || Object.values(distribution).every(v => !v) ? (
+          {distributionLabels.length === 0 || Object.values(distribution || {}).every(v => !v) ? (
             <p className="text-center text-gray-400 py-12">暂无成绩数据</p>
           ) : (
             <Bar data={scoreBarData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
@@ -272,7 +272,7 @@ export default function Analytics() {
           <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
             <FiTarget className="w-5 h-5 text-primary-600" /> 难度分布
           </h2>
-          {(!difficulty || (difficulty.easy + difficulty.medium + difficulty.hard) === 0) ? (
+          {!difficulty || (Number(difficulty.easy || 0) + Number(difficulty.medium || 0) + Number(difficulty.hard || 0)) === 0) ? (
             <p className="text-center text-gray-400 py-12">暂无难度数据</p>
           ) : (
             <div className="max-w-xs mx-auto">

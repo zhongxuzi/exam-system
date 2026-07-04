@@ -6,10 +6,10 @@ import api from '../services/api'
 import toast from 'react-hot-toast'
 
 const typeLabel = {
-  single: '单选题',
-  multiple: '多选题',
-  judge: '判断题',
-  text: '主观题'
+  single_choice: '单选题',
+  multiple_choice: '多选题',
+  text: '主观题',
+  code: '编程题'
 }
 
 export default function ExamPage() {
@@ -27,6 +27,7 @@ export default function ExamPage() {
   const timerRef = useRef(null)
   const startTimeRef = useRef(null)
   const submittedRef = useRef(false)
+  const answersRef = useRef({})
 
   useEffect(() => {
     load()
@@ -37,6 +38,7 @@ export default function ExamPage() {
   }, [id])
 
   const load = async () => {
+    submittedRef.current = false
     setLoading(true)
     try {
       const [examRes, qRes] = await Promise.all([
@@ -68,7 +70,11 @@ export default function ExamPage() {
   }
 
   const setSingle = (qid, val) => {
-    setAnswers(prev => ({ ...prev, [qid]: val }))
+    setAnswers(prev => {
+      const next = { ...prev, [qid]: val }
+      answersRef.current = next
+      return next
+    })
   }
 
   const toggleMulti = (qid, val) => {
@@ -78,12 +84,18 @@ export default function ExamPage() {
       if (idx >= 0) cur.splice(idx, 1)
       else cur.push(val)
       cur.sort()
-      return { ...prev, [qid]: cur.join(',') }
+      const next = { ...prev, [qid]: cur.join(',') }
+      answersRef.current = next
+      return next
     })
   }
 
   const setText = (qid, val) => {
-    setAnswers(prev => ({ ...prev, [qid]: val }))
+    setAnswers(prev => {
+      const next = { ...prev, [qid]: val }
+      answersRef.current = next
+      return next
+    })
   }
 
   const formatTime = (s) => {
@@ -97,10 +109,11 @@ export default function ExamPage() {
     if (!auto && !window.confirm('确定要交卷吗？')) return
     submittedRef.current = true
     setSubmitting(true)
+    const currentAnswers = answersRef.current
     const duration = Math.max(0, Math.floor((Date.now() - (startTimeRef.current || Date.now())) / 1000))
     try {
       const res = await api.post(`/exams/${id}/submit`, {
-        answers,
+        answers: currentAnswers,
         duration
       })
       setResult(res.data)
@@ -160,7 +173,7 @@ export default function ExamPage() {
               <p className="flex-1 text-gray-900 whitespace-pre-wrap">{q.content}</p>
             </div>
 
-            {q.type === 'single' && (
+            {q.type === 'single_choice' && (
               <div className="space-y-2 ml-6">
                 {(q.options || []).map((opt, i) => {
                   const letter = String.fromCharCode(65 + i)
@@ -187,7 +200,7 @@ export default function ExamPage() {
               </div>
             )}
 
-            {q.type === 'multiple' && (
+            {q.type === 'multiple_choice' && (
               <div className="space-y-2 ml-6">
                 {(q.options || []).map((opt, i) => {
                   const letter = String.fromCharCode(65 + i)
@@ -214,30 +227,15 @@ export default function ExamPage() {
               </div>
             )}
 
-            {q.type === 'judge' && (
-              <div className="space-y-2 ml-6">
-                {['A', 'B'].map((letter, i) => {
-                  const label = i === 0 ? '正确' : '错误'
-                  const selected = answers[q.question_id] === letter
-                  return (
-                    <label
-                      key={letter}
-                      className={`flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${
-                        selected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:bg-gray-50'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name={q.question_id}
-                        checked={selected}
-                        onChange={() => setSingle(q.question_id, letter)}
-                        className="hidden"
-                      />
-                      <span className="font-medium">{letter}.</span>
-                      <span>{label}</span>
-                    </label>
-                  )
-                })}
+            {q.type === 'code' && (
+              <div className="ml-6">
+                <textarea
+                  value={answers[q.question_id] || ''}
+                  onChange={(e) => setText(q.question_id, e.target.value)}
+                  rows={6}
+                  placeholder="请输入代码..."
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none font-mono text-sm"
+                />
               </div>
             )}
 
@@ -296,6 +294,12 @@ export default function ExamPage() {
               className="w-full py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700 flex items-center justify-center gap-2"
             >
               <FiArrowLeft className="w-4 h-4" /> 返回列表
+            </button>
+            <button
+              onClick={() => window.print()}
+              className="w-full py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 flex items-center justify-center gap-2 mt-2"
+            >
+              打印试卷
             </button>
           </motion.div>
         </div>

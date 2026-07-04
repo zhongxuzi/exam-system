@@ -22,6 +22,13 @@ logger = logging.getLogger(__name__)
 # 创建数据库表
 Base.metadata.create_all(bind=engine)
 
+# 执行数据库迁移（为已有表添加新字段）
+try:
+    from .migrations import run_migrations
+    run_migrations()
+except Exception as e:
+    logger.warning(f"迁移执行失败：{e}")
+
 app = FastAPI(
     title="在线考试题库系统 API",
     description="智能在线考试平台，支持题库管理、AI 助学、错题分析等功能",

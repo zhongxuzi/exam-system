@@ -8,10 +8,10 @@ import api from '../services/api'
 import { useAuthStore } from '../stores/authStore'
 
 const typeLabel = {
-  single: '单选题',
-  multiple: '多选题',
-  judge: '判断题',
-  text: '主观题'
+  single_choice: '单选题',
+  multiple_choice: '多选题',
+  text: '主观题',
+  code: '编程题'
 }
 
 const difficultyLabel = {
@@ -40,7 +40,7 @@ export default function QuestionBank() {
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState(null)
   const [formData, setFormData] = useState({
-    type: 'single',
+    type: 'single_choice',
     content: '',
     options: ['', '', '', ''],
     answer: '',
@@ -106,7 +106,7 @@ export default function QuestionBank() {
   const openCreate = () => {
     setEditing(null)
     setFormData({
-      type: 'single',
+      type: 'single_choice',
       content: '',
       options: ['', '', '', ''],
       answer: '',
@@ -122,7 +122,7 @@ export default function QuestionBank() {
   const openEdit = (q) => {
     setEditing(q)
     setFormData({
-      type: q.type || 'single',
+      type: q.type || 'single_choice',
       content: q.content || '',
       options: q.options && q.options.length ? q.options : ['', '', '', ''],
       answer: q.answer || '',
@@ -140,7 +140,7 @@ export default function QuestionBank() {
     const payload = {
       type: formData.type,
       content: formData.content,
-      options: ['single', 'multiple', 'judge'].includes(formData.type) ? formData.options.filter(Boolean) : [],
+      options: ['single_choice', 'multiple_choice'].includes(formData.type) ? formData.options.filter(Boolean) : [],
       answer: formData.answer,
       analysis: formData.analysis,
       knowledge_points: formData.knowledge_points.split(',').map(s => s.trim()).filter(Boolean),
@@ -200,10 +200,10 @@ export default function QuestionBank() {
           className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
         >
           <option value="">全部题型</option>
-          <option value="single">单选题</option>
-          <option value="multiple">多选题</option>
-          <option value="judge">判断题</option>
+          <option value="single_choice">单选题</option>
+          <option value="multiple_choice">多选题</option>
           <option value="text">主观题</option>
+          <option value="code">编程题</option>
         </select>
         <select
           value={difficulty}
@@ -310,10 +310,10 @@ export default function QuestionBank() {
                     onChange={(e) => setFormData({ ...formData, type: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                   >
-                    <option value="single">单选题</option>
-                    <option value="multiple">多选题</option>
-                    <option value="judge">判断题</option>
+                    <option value="single_choice">单选题</option>
+                    <option value="multiple_choice">多选题</option>
                     <option value="text">主观题</option>
+                    <option value="code">编程题</option>
                   </select>
                 </div>
                 <div>
@@ -341,7 +341,7 @@ export default function QuestionBank() {
                 />
               </div>
 
-              {['single', 'multiple', 'judge'].includes(formData.type) && (
+              {['single_choice', 'multiple_choice'].includes(formData.type) && (
                 <div>
                   <label className="block text-sm text-gray-700 mb-1">选项</label>
                   {formData.options.map((opt, i) => (

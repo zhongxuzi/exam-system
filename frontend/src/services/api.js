@@ -39,11 +39,20 @@ api.interceptors.response.use(
     const message = error.response?.data?.detail || error.message || '请求失败'
 
     if (status === 401) {
-      const wasLoggedIn = !!localStorage.getItem('auth-storage')
-      localStorage.removeItem('auth-storage')
-      if (wasLoggedIn && !window.location.pathname.startsWith('/login')) {
-        toast.error('登录已过期，请重新登录')
-        window.location.href = '/login'
+      let hasToken = false
+      try {
+        const stored = localStorage.getItem('auth-storage')
+        if (stored) {
+          const parsed = JSON.parse(stored)
+          hasToken = !!parsed?.state?.token
+        }
+      } catch (e) { /* ignore */ }
+      if (hasToken) {
+        localStorage.removeItem('auth-storage')
+        if (!window.location.pathname.startsWith('/login')) {
+          toast.error('登录已过期，请重新登录')
+          setTimeout(() => { window.location.href = '/login' }, 500)
+        }
       }
     } else if (status === 403) {
       toast.error('没有权限执行此操作')

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import React, { useEffect } from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { useAuthStore } from './stores/authStore'
@@ -22,17 +22,43 @@ import DevLogs from './pages/DevLogs'
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated, isChecking, token } = useAuthStore()
-  if (isChecking) {
+  if (token && !isAuthenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-gray-500">加载中...</div>
       </div>
     )
   }
-  if (!isAuthenticated && !token) {
+  if (!isAuthenticated) {
     return <Navigate to="/login" replace />
   }
   return children
+}
+
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props)
+    this.state = { hasError: false }
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true }
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-gray-50">
+          <div className="text-center">
+            <h2 className="text-xl font-bold text-gray-900 mb-2">页面出现错误</h2>
+            <p className="text-gray-500 mb-4">请刷新页面重试</p>
+            <button onClick={() => window.location.reload()} className="px-4 py-2 bg-primary-600 text-white rounded-lg">
+              刷新页面
+            </button>
+          </div>
+        </div>
+      )
+    }
+    return this.props.children
+  }
 }
 
 function App() {
@@ -43,7 +69,7 @@ function App() {
   }, [checkAuth])
 
   return (
-    <Router>
+    <ErrorBoundary><Router>
       <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
       <Routes>
         <Route path="/login" element={<Login />} />
@@ -70,7 +96,7 @@ function App() {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </Router>
+    </Router></ErrorBoundary>
   )
 }
 

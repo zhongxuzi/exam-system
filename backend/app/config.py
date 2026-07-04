@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
     # 应用
     DEBUG: bool = True
-    ALLOWED_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
+    ALLOWED_ORIGINS: str = "http://localhost:5273,http://localhost:3000"
 
     # Celery
     CELERY_BROKER_URL: str = "redis://localhost:6379/1"

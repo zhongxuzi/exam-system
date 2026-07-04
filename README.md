@@ -95,7 +95,7 @@
 ### 1. 克隆项目
 
 ```bash
-git clone https://github.com/your-username/exam-system.git
+git clone https://github.com/zhongxuzi/exam-system.git
 cd exam-system
 ```
 

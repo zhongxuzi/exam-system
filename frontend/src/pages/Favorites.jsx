@@ -5,10 +5,10 @@ import api from '../services/api'
 import toast from 'react-hot-toast'
 
 const typeLabel = {
-  single: '单选题',
-  multiple: '多选题',
-  judge: '判断题',
-  text: '主观题'
+  single_choice: '单选题',
+  multiple_choice: '多选题',
+  text: '主观题',
+  code: '编程题'
 }
 
 const difficultyLabel = {
