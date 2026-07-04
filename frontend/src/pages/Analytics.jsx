@@ -272,7 +272,7 @@ export default function Analytics() {
           <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
             <FiTarget className="w-5 h-5 text-primary-600" /> 难度分布
           </h2>
-          {!difficulty || (Number(difficulty.easy || 0) + Number(difficulty.medium || 0) + Number(difficulty.hard || 0)) === 0) ? (
+          {(!difficulty || (Number(difficulty.easy || 0) + Number(difficulty.medium || 0) + Number(difficulty.hard || 0)) === 0) ? (
             <p className="text-center text-gray-400 py-12">暂无难度数据</p>
           ) : (
             <div className="max-w-xs mx-auto">
