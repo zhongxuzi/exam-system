@@ -159,3 +159,44 @@ class AIConversation(Base):
     context = Column(JSON)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class Discussion(Base):
+    __tablename__ = "discussions"
+
+    discussion_id = Column(String(36), primary_key=True, default=generate_uuid)
+    title = Column(String(255), nullable=False)
+    content = Column(Text, nullable=False)
+    user_id = Column(String(36), ForeignKey('users.user_id'), nullable=False, index=True)
+    tags = Column(JSON)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    author = relationship("User")
+    replies = relationship("DiscussionReply", back_populates="discussion", cascade="all, delete-orphan")
+
+
+class DiscussionReply(Base):
+    __tablename__ = "discussion_replies"
+
+    reply_id = Column(String(36), primary_key=True, default=generate_uuid)
+    discussion_id = Column(String(36), ForeignKey('discussions.discussion_id'), nullable=False, index=True)
+    content = Column(Text, nullable=False)
+    user_id = Column(String(36), ForeignKey('users.user_id'), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    discussion = relationship("Discussion", back_populates="replies")
+    author = relationship("User")
+
+
+class ShareLink(Base):
+    __tablename__ = "share_links"
+
+    share_id = Column(String(8), primary_key=True, default=lambda: str(uuid.uuid4())[:8])
+    type = Column(String(50), nullable=False)
+    target_id = Column(String(36), nullable=False)
+    message = Column(Text, default="")
+    user_id = Column(String(36), ForeignKey('users.user_id'), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    author = relationship("User")

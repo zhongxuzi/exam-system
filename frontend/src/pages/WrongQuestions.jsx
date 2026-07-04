@@ -1,54 +1,8 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { FiXCircle, FiRefreshCw, FiBook, FiCheck } from 'react-icons/fi'
+import { FiXCircle, FiRefreshCw, FiCheck, FiAlertTriangle } from 'react-icons/fi'
 import toast from 'react-hot-toast'
-
-const mockWrongQuestions = [
-  {
-    id: 1,
-    questionId: 1,
-    content: 'HTTP 状态码 500 表示什么？',
-    type: 'single_choice',
-    options: ['服务器错误', '未找到资源', '请求成功', '重定向'],
-    correctAnswer: 'A',
-    userAnswer: 'B',
-    difficulty: 'easy',
-    tags: ['Web', 'HTTP'],
-    examName: 'Web开发基础测试',
-    wrongCount: 2,
-    lastWrongAt: '2024-01-15 10:30',
-    notes: ''
-  },
-  {
-    id: 2,
-    questionId: 2,
-    content: 'SQL 中用于删除表的命令是？',
-    type: 'single_choice',
-    options: ['DELETE TABLE', 'DROP TABLE', 'REMOVE TABLE', 'DESTROY TABLE'],
-    correctAnswer: 'B',
-    userAnswer: 'A',
-    difficulty: 'easy',
-    tags: ['SQL', '数据库'],
-    examName: '数据库期中考试',
-    wrongCount: 1,
-    lastWrongAt: '2024-01-14 15:20',
-    notes: ''
-  },
-  {
-    id: 3,
-    questionId: 3,
-    content: '请解释什么是闭包（Closure）？',
-    type: 'text',
-    correctAnswer: '闭包是指有权访问另一个函数作用域中变量的函数。',
-    userAnswer: '函数嵌套',
-    difficulty: 'medium',
-    tags: ['JavaScript', '函数'],
-    examName: 'JavaScript进阶测试',
-    wrongCount: 3,
-    lastWrongAt: '2024-01-13 09:45',
-    notes: '需要理解作用域链的概念'
-  },
-]
+import api from '../services/api'
 
 const difficultyMap = {
   easy: { label: '简单', color: 'bg-green-100 text-green-700' },
@@ -57,22 +11,70 @@ const difficultyMap = {
 }
 
 export default function WrongQuestions() {
-  const [wrongQuestions, setWrongQuestions] = useState(mockWrongQuestions)
+  const [wrongQuestions, setWrongQuestions] = useState([])
+  const [questions, setQuestions] = useState({})
   const [selectedTag, setSelectedTag] = useState('')
   const [showRetry, setShowRetry] = useState(false)
   const [retryQuestions, setRetryQuestions] = useState([])
   const [retryIndex, setRetryIndex] = useState(0)
   const [retryAnswer, setRetryAnswer] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
 
-  const allTags = [...new Set(wrongQuestions.flatMap(q => q.tags))]
+  useEffect(() => {
+    fetchWrongQuestions()
+  }, [])
+
+  const fetchWrongQuestions = async () => {
+    try {
+      setError(null)
+      const res = await api.get('/wrong-questions', { params: { limit: 100 } })
+      const wqs = Array.isArray(res.data) ? res.data : (res.data?.wrong_questions || [])
+      setWrongQuestions(wqs)
+
+      const questionIds = [...new Set(wqs.map(w => w.question_id).filter(Boolean))]
+      if (questionIds.length > 0) {
+        try {
+          const qRes = await api.get('/questions', { params: { limit: 100 } })
+          const qArr = Array.isArray(qRes.data) ? qRes.data : (qRes.data?.questions || [])
+          const qMap = {}
+          qArr.forEach(q => { if (q?.question_id) qMap[q.question_id] = q })
+          setQuestions(qMap)
+        } catch (e) {
+          console.error('Failed to fetch question details:', e)
+        }
+      }
+    } catch (err) {
+      console.error('Failed to fetch wrong questions:', err)
+      setError(err.response?.data?.detail || '加载错题失败')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const allTags = [...new Set(
+    wrongQuestions
+      .filter(w => w?.question_id && questions[w.question_id])
+      .flatMap(w => questions[w.question_id]?.tags || [])
+  )]
 
   const filteredQuestions = selectedTag
-    ? wrongQuestions.filter(q => q.tags.includes(selectedTag))
+    ? wrongQuestions.filter(w => {
+        const q = questions[w.question_id]
+        return q && (q.tags || []).includes(selectedTag)
+      })
     : wrongQuestions
 
   const startRetry = () => {
-    const questions = [...filteredQuestions].sort(() => Math.random() - 0.5).slice(0, 5)
-    setRetryQuestions(questions)
+    const qs = [...filteredQuestions]
+      .filter(w => w?.question_id && questions[w.question_id])
+      .sort(() => Math.random() - 0.5)
+      .slice(0, 5)
+    if (qs.length === 0) {
+      toast.error('没有可重练的错题')
+      return
+    }
+    setRetryQuestions(qs)
     setRetryIndex(0)
     setRetryAnswer('')
     setShowRetry(true)
@@ -80,16 +82,18 @@ export default function WrongQuestions() {
 
   const handleRetryAnswer = () => {
     const current = retryQuestions[retryIndex]
-    if (!current) return
+    if (!current?.question_id) return
+    const q = questions[current.question_id]
+    if (!q) return
 
-    const isCorrect = current.type === 'single_choice'
-      ? retryAnswer === current.correctAnswer
-      : retryAnswer.trim().toLowerCase().includes(current.correctAnswer.toLowerCase())
+    const isCorrect = q.type === 'single_choice'
+      ? retryAnswer === q.answer
+      : retryAnswer.trim().toLowerCase().includes((q.answer || '').toLowerCase())
 
     if (isCorrect) {
       toast.success('回答正确！')
     } else {
-      toast.error(`回答错误，正确答案是：${current.correctAnswer}`)
+      toast.error(`回答错误，正确答案是：${q.answer}`)
     }
 
     if (retryIndex < retryQuestions.length - 1) {
@@ -101,42 +105,65 @@ export default function WrongQuestions() {
     }
   }
 
-  const addNote = (id, note) => {
-    setWrongQuestions(prev =>
-      prev.map(q => q.id === id ? { ...q, notes: note } : q)
-    )
-    toast.success('笔记已保存')
+  const addNote = async (wrongQuestionId, note) => {
+    if (!wrongQuestionId) return
+    try {
+      await api.put(`/wrong-questions/${wrongQuestionId}/notes?notes=${encodeURIComponent(note)}`)
+      setWrongQuestions(prev => prev.map(w => w.wrong_question_id === wrongQuestionId ? { ...w, notes: note } : w))
+      toast.success('笔记已保存')
+    } catch (err) {
+      toast.error('保存失败')
+    }
   }
 
   if (showRetry && retryQuestions.length > 0) {
     const current = retryQuestions[retryIndex]
+    if (!current?.question_id) {
+      return (
+        <div className="flex flex-col items-center justify-center py-12">
+          <FiAlertTriangle className="w-12 h-12 text-yellow-500 mb-4" />
+          <p className="text-gray-500">重练数据异常</p>
+          <button onClick={() => setShowRetry(false)} className="mt-4 px-4 py-2 bg-rose-500 text-white rounded-lg">
+            返回错题本
+          </button>
+        </div>
+      )
+    }
+    const q = questions[current.question_id]
+    if (!q) {
+      return (
+        <div className="flex flex-col items-center justify-center py-12">
+          <FiAlertTriangle className="w-12 h-12 text-yellow-500 mb-4" />
+          <p className="text-gray-500">题目数据加载失败</p>
+          <button onClick={() => setShowRetry(false)} className="mt-4 px-4 py-2 bg-rose-500 text-white rounded-lg">
+            返回错题本
+          </button>
+        </div>
+      )
+    }
+
     return (
       <div className="max-w-2xl mx-auto">
-        <div className="bg-white rounded-xl p-6">
+        <div className="bg-white rounded-2xl shadow-sm p-6 border border-gray-100">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold">错题重练</h2>
-            <span className="text-sm text-gray-500">
-              {retryIndex + 1} / {retryQuestions.length}
-            </span>
+            <h2 className="text-lg font-semibold text-gray-900">错题重练</h2>
+            <span className="text-sm text-gray-500">{retryIndex + 1} / {retryQuestions.length}</span>
           </div>
-
           <div className="mb-4">
-            <span className={`px-2 py-1 rounded-full text-xs font-medium ${difficultyMap[current.difficulty].color}`}>
-              {difficultyMap[current.difficulty].label}
+            <span className={`px-2 py-1 rounded-full text-xs font-medium ${difficultyMap[q.difficulty]?.color || 'bg-gray-100 text-gray-600'}`}>
+              {difficultyMap[q.difficulty]?.label || q.difficulty}
             </span>
           </div>
-
-          <h3 className="text-lg font-medium text-gray-900 mb-4">{current.content}</h3>
-
-          {current.type === 'single_choice' && (
+          <h3 className="text-lg font-medium text-gray-900 mb-4">{q.content}</h3>
+          {(q.type === 'single_choice' || q.type === 'multiple_choice') && (
             <div className="space-y-3 mb-6">
-              {current.options.map((option, index) => (
+              {(q.options || []).map((option, index) => (
                 <label
                   key={index}
-                  className={`flex items-center gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all ${
+                  className={`flex items-center gap-3 p-4 border-2 rounded-xl cursor-pointer transition-all ${
                     retryAnswer === String.fromCharCode(65 + index)
-                      ? 'border-primary-500 bg-primary-50'
-                      : 'border-gray-200 hover:border-gray-300'
+                      ? 'border-rose-400 bg-rose-50'
+                      : 'border-gray-100 hover:border-gray-200'
                   }`}
                 >
                   <input
@@ -144,36 +171,34 @@ export default function WrongQuestions() {
                     name="retry-answer"
                     checked={retryAnswer === String.fromCharCode(65 + index)}
                     onChange={() => setRetryAnswer(String.fromCharCode(65 + index))}
-                    className="w-4 h-4 text-primary-600"
+                    className="w-4 h-4 text-rose-500"
                   />
-                  <span className="font-medium">{String.fromCharCode(65 + index)}.</span>
-                  <span>{option}</span>
+                  <span className="font-medium text-gray-700">{String.fromCharCode(65 + index)}.</span>
+                  <span className="text-gray-600">{option}</span>
                 </label>
               ))}
             </div>
           )}
-
-          {current.type === 'text' && (
+          {q.type === 'text' && (
             <textarea
               value={retryAnswer}
               onChange={(e) => setRetryAnswer(e.target.value)}
               placeholder="请输入您的答案..."
               rows={4}
-              className="w-full p-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none resize-none mb-6"
+              className="w-full p-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-rose-400 focus:border-transparent outline-none resize-none mb-6"
             />
           )}
-
           <div className="flex gap-3">
             <button
               onClick={() => setShowRetry(false)}
-              className="flex-1 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+              className="flex-1 py-2.5 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors text-sm"
             >
               退出重练
             </button>
             <button
               onClick={handleRetryAnswer}
               disabled={!retryAnswer}
-              className="flex-1 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex-1 py-2.5 bg-rose-500 text-white rounded-xl hover:bg-rose-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm"
             >
               {retryIndex < retryQuestions.length - 1 ? '下一题' : '完成'}
             </button>
@@ -183,15 +208,30 @@ export default function WrongQuestions() {
     )
   }
 
+  if (error) {
+    return (
+      <div className="flex flex-col items-center justify-center py-12">
+        <FiAlertTriangle className="w-12 h-12 text-yellow-500 mb-4" />
+        <p className="text-gray-500 mb-4">{error}</p>
+        <button onClick={fetchWrongQuestions} className="px-4 py-2 bg-rose-500 text-white rounded-xl text-sm">
+          重新加载
+        </button>
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">错题本</h1>
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">错题本</h1>
+          <p className="text-sm text-gray-500 mt-1">记录和重练你的错题</p>
+        </div>
         <div className="flex items-center gap-4">
-          <span className="text-gray-500">共 {wrongQuestions.length} 题</span>
+          <span className="text-sm text-gray-500">共 {wrongQuestions.length} 题</span>
           <button
             onClick={startRetry}
-            className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+            className="flex items-center gap-2 px-5 py-2.5 bg-rose-500 text-white rounded-xl hover:bg-rose-600 transition-colors text-sm font-medium"
           >
             <FiRefreshCw className="w-4 h-4" />
             错题重练
@@ -199,14 +239,11 @@ export default function WrongQuestions() {
         </div>
       </div>
 
-      {/* 标签筛选 */}
       <div className="flex flex-wrap gap-2">
         <button
           onClick={() => setSelectedTag('')}
-          className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
-            !selectedTag
-              ? 'bg-primary-600 text-white'
-              : 'bg-white text-gray-600 hover:bg-gray-100'
+          className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
+            !selectedTag ? 'bg-rose-500 text-white shadow-sm' : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-200'
           }`}
         >
           全部
@@ -215,10 +252,8 @@ export default function WrongQuestions() {
           <button
             key={tag}
             onClick={() => setSelectedTag(tag)}
-            className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
-              selectedTag === tag
-                ? 'bg-primary-600 text-white'
-                : 'bg-white text-gray-600 hover:bg-gray-100'
+            className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
+              selectedTag === tag ? 'bg-rose-500 text-white shadow-sm' : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-200'
             }`}
           >
             {tag}
@@ -226,78 +261,95 @@ export default function WrongQuestions() {
         ))}
       </div>
 
-      {/* 错题列表 */}
-      <div className="space-y-4">
-        {filteredQuestions.map((item, index) => (
-          <motion.div
-            key={item.id}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.05 }}
-            className="bg-white rounded-xl p-6 shadow-sm"
-          >
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${difficultyMap[item.difficulty].color}`}>
-                    {difficultyMap[item.difficulty].label}
-                  </span>
-                  <span className="text-sm text-gray-500">{item.examName}</span>
+      {loading ? (
+        <div className="flex items-center justify-center py-16">
+          <div className="w-8 h-8 border-2 border-rose-500 border-t-transparent rounded-full animate-spin" />
+        </div>
+      ) : wrongQuestions.length === 0 ? (
+        <div className="text-center py-16">
+          <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <FiXCircle className="w-8 h-8 text-gray-400" />
+          </div>
+          <p className="text-gray-500 text-lg mb-1">暂无错题</p>
+          <p className="text-gray-400 text-sm">继续做题，错题会自动收集到这里</p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {filteredQuestions.map((item, index) => {
+            if (!item?.question_id) return null
+            const q = questions[item.question_id]
+            if (!q) return (
+              <div key={item.wrong_question_id || index} className="bg-white rounded-2xl p-6 border border-gray-100">
+                <div className="flex items-center gap-3 text-gray-400">
+                  <FiAlertTriangle className="w-5 h-5" />
+                  <span className="text-sm">题目数据不可用</span>
                 </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">{item.content}</h3>
               </div>
-              <span className="text-sm text-gray-500">错误 {item.wrongCount} 次</span>
-            </div>
-
-            {item.options && (
-              <div className="grid grid-cols-2 gap-2 mb-4">
-                {item.options.map((option, i) => {
-                  const letter = String.fromCharCode(65 + i)
-                  const isCorrect = letter === item.correctAnswer
-                  const isWrong = letter === item.userAnswer
-                  return (
-                    <div
-                      key={i}
-                      className={`p-3 rounded-lg text-sm ${
-                        isCorrect ? 'bg-green-100 text-green-700' :
-                        isWrong ? 'bg-red-100 text-red-700' :
-                        'bg-gray-50 text-gray-600'
-                      }`}
-                    >
-                      <span className="font-medium">{letter}.</span> {option}
-                      {isCorrect && <FiCheck className="inline ml-2 w-4 h-4" />}
-                      {isWrong && <FiXCircle className="inline ml-2 w-4 h-4" />}
+            )
+            return (
+              <motion.div
+                key={item.wrong_question_id}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.05 }}
+                className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm"
+              >
+                <div className="flex items-start justify-between mb-4">
+                  <div>
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${difficultyMap[q.difficulty]?.color || 'bg-gray-100 text-gray-600'}`}>
+                        {difficultyMap[q.difficulty]?.label || q.difficulty}
+                      </span>
+                      <span className="text-xs text-gray-400">重试 {item.retry_count || 0} 次</span>
                     </div>
-                  )
-                })}
-              </div>
-            )}
+                    <h3 className="text-base font-medium text-gray-900 mb-2">{q.content}</h3>
+                  </div>
+                </div>
 
-            <div className="flex items-center gap-2 mb-4">
-              {item.tags.map((tag) => (
-                <span key={tag} className="px-2 py-1 bg-blue-50 text-blue-600 rounded text-xs">
-                  {tag}
-                </span>
-              ))}
-            </div>
+                {q.options && (
+                  <div className="grid grid-cols-2 gap-2 mb-4">
+                    {(q.options || []).map((option, i) => {
+                      const letter = String.fromCharCode(65 + i)
+                      const isCorrect = letter === q.answer
+                      const isWrong = letter === item.user_answer
+                      return (
+                        <div
+                          key={i}
+                          className={`p-3 rounded-xl text-sm ${
+                            isCorrect ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
+                            isWrong ? 'bg-rose-50 text-rose-700 border border-rose-200' :
+                            'bg-gray-50 text-gray-500'
+                          }`}
+                        >
+                          <span className="font-medium">{letter}.</span> {option}
+                          {isCorrect && <FiCheck className="inline ml-2 w-4 h-4" />}
+                          {isWrong && <FiXCircle className="inline ml-2 w-4 h-4" />}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
 
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                placeholder="添加笔记..."
-                defaultValue={item.notes}
-                onBlur={(e) => addNote(item.id, e.target.value)}
-                className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none text-sm"
-              />
-            </div>
-          </motion.div>
-        ))}
-      </div>
+                <div className="flex items-center gap-2 mb-4">
+                  {(q.tags || []).map((tag) => (
+                    <span key={tag} className="px-2.5 py-0.5 bg-gray-100 text-gray-500 rounded-full text-xs">
+                      {tag}
+                    </span>
+                  ))}
+                </div>
 
-      {wrongQuestions.length === 0 && (
-        <div className="text-center py-12">
-          <FiXCircle className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-          <p className="text-gray-500">暂无错题</p>
+                <div>
+                  <input
+                    type="text"
+                    placeholder="添加笔记..."
+                    defaultValue={item.notes || ''}
+                    onBlur={(e) => addNote(item.wrong_question_id, e.target.value)}
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-rose-400 focus:border-transparent outline-none text-sm text-gray-700 placeholder-gray-400"
+                  />
+                </div>
+              </motion.div>
+            )
+          })}
         </div>
       )}
     </div>

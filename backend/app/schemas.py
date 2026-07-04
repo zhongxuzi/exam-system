@@ -26,6 +26,12 @@ class UserResponse(BaseModel):
     class Config:
         from_attributes = True
 
+class UserUpdate(BaseModel):
+    name: Optional[str] = None
+    email: Optional[EmailStr] = None
+    current_password: Optional[str] = None
+    new_password: Optional[str] = None
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
@@ -180,6 +186,56 @@ class DevLogResponse(BaseModel):
     commit_id: Optional[str] = None
     files: Optional[List[str]] = None
     description: str
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+# 社交讨论相关
+class DiscussionCreate(BaseModel):
+    title: str
+    content: str
+    tags: List[str] = []
+
+class ReplyCreate(BaseModel):
+    content: str
+
+class DiscussionReplyResponse(BaseModel):
+    reply_id: str
+    content: str
+    author_name: str
+    author_id: str
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+class DiscussionResponse(BaseModel):
+    discussion_id: str
+    title: str
+    content: str
+    author_name: str
+    author_id: str
+    tags: Optional[List[str]] = None
+    reply_count: int = 0
+    replies: Optional[List[DiscussionReplyResponse]] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+class ShareLinkCreate(BaseModel):
+    type: str
+    target_id: str
+    message: Optional[str] = ""
+
+class ShareLinkResponse(BaseModel):
+    share_id: str
+    type: str
+    target_id: str
+    message: Optional[str] = ""
+    shared_by: str
     created_at: datetime
 
     class Config:

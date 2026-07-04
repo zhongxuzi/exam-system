@@ -1,117 +1,135 @@
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { useAuthStore } from '../stores/authStore'
-import { FiBook, FiFileText, FiHeart, FiXCircle, FiTrendingUp, FiClock } from 'react-icons/fi'
+import api from '../services/api'
+import { RiBookReadLine, RiFileListLine, RiHeartLine, RiErrorWarningLine, RiArrowRightLine, RiTimeLine, RiTrophyLine } from 'react-icons/ri'
 
-const stats = [
-  { label: '题目总数', value: '1,234', icon: FiBook, color: 'bg-blue-500' },
-  { label: '已完成考试', value: '12', icon: FiFileText, color: 'bg-green-500' },
-  { label: '收藏题目', value: '56', icon: FiHeart, color: 'bg-pink-500' },
-  { label: '错题数量', value: '23', icon: FiXCircle, color: 'bg-orange-500' },
-]
-
-const recentExams = [
-  { id: 1, name: '数学期中考试', score: 85, date: '2024-01-15' },
-  { id: 2, name: '英语单元测试', score: 92, date: '2024-01-12' },
-  { id: 3, name: '物理月考', score: 78, date: '2024-01-10' },
-]
-
-const recentActivities = [
-  { id: 1, type: 'exam', text: '完成了数学期中考试', time: '2小时前' },
-  { id: 2, type: 'favorite', text: '收藏了5道英语题目', time: '3小时前' },
-  { id: 3, type: 'wrong', text: '添加了3道错题', time: '5小时前' },
-  { id: 4, type: 'study', text: '完成了今日学习计划', time: '1天前' },
+const statDefs = [
+  { key: 'total_questions', label: '题目总数', icon: RiBookReadLine, gradient: 'from-violet-500 to-purple-500' },
+  { key: 'total_exams', label: '已完成考试', icon: RiFileListLine, gradient: 'from-emerald-500 to-teal-500' },
+  { key: 'total_favorites', label: '收藏题目', icon: RiHeartLine, gradient: 'from-rose-500 to-pink-500' },
+  { key: 'total_wrong', label: '错题数量', icon: RiErrorWarningLine, gradient: 'from-amber-500 to-orange-500' },
 ]
 
 export default function Dashboard() {
   const { user } = useAuthStore()
+  const [stats, setStats] = useState({})
+  const [scores, setScores] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => { fetchData() }, [])
+
+  const fetchData = async () => {
+    try {
+      const [ovRes, scRes] = await Promise.all([
+        api.get('/stats/overview'),
+        api.get('/stats/scores', { params: { days: 30 } })
+      ])
+      setStats(ovRes.data)
+      setScores((scRes.data?.scores || []).slice(0, 8))
+    } catch (err) {
+      console.error('Failed to fetch dashboard:', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <div className="w-8 h-8 border-2 border-rose-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
-      {/* 欢迎信息 */}
-      <div className="bg-gradient-to-r from-primary-600 to-primary-700 rounded-2xl p-6 text-white">
-        <h1 className="text-2xl font-bold">欢迎回来，{user?.name || '同学'}！</h1>
-        <p className="mt-2 text-primary-100">今天也要加油学习哦！</p>
+      <div className="bg-gradient-to-br from-rose-500 to-rose-600 rounded-3xl p-6 text-white shadow-lg shadow-rose-200">
+        <p className="text-rose-100 text-sm mb-1">
+          {new Date().getHours() < 12 ? '早上好' : new Date().getHours() < 18 ? '下午好' : '晚上好'}
+        </p>
+        <h1 className="text-xl font-bold">{user?.name || '同学'}</h1>
+        <p className="text-rose-100 text-sm mt-2">今天也要加油学习哦~</p>
+
+        <div className="mt-4 flex gap-4">
+          <div className="bg-white/15 rounded-2xl px-4 py-2.5">
+            <p className="text-rose-100 text-xs">正确率</p>
+            <p className="text-white font-semibold text-lg">
+              {stats.total_exams > 0 && scores.length > 0
+                ? Math.round(scores.reduce((sum, s) => sum + (s.score || 0), 0) / scores.length)
+                : '--'}%
+            </p>
+          </div>
+          <div className="bg-white/15 rounded-2xl px-4 py-2.5">
+            <p className="text-rose-100 text-xs">考试次数</p>
+            <p className="text-white font-semibold text-lg">{stats.total_exams || 0}</p>
+          </div>
+        </div>
       </div>
 
-      {/* 统计卡片 */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((stat, index) => (
+      <div className="grid grid-cols-2 gap-3">
+        {statDefs.map((s, i) => (
           <motion.div
-            key={stat.label}
+            key={s.key}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.1 }}
-            className="bg-white rounded-xl p-6 shadow-sm hover:shadow-md transition-shadow"
+            transition={{ delay: 0.1 + i * 0.05 }}
+            className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm"
           >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-500">{stat.label}</p>
-                <p className="text-2xl font-bold text-gray-900 mt-1">{stat.value}</p>
-              </div>
-              <div className={`${stat.color} p-3 rounded-lg`}>
-                <stat.icon className="w-6 h-6 text-white" />
-              </div>
+            <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${s.gradient} flex items-center justify-center mb-3`}>
+              <s.icon className="w-4 h-4 text-white" />
             </div>
+            <p className="text-2xl font-bold text-gray-900">{stats[s.key] || 0}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{s.label}</p>
           </motion.div>
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* 最近考试 */}
-        <motion.div
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.4 }}
-          className="bg-white rounded-xl p-6 shadow-sm"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-900">最近考试</h2>
-            <FiTrendingUp className="w-5 h-5 text-gray-400" />
-          </div>
-          <div className="space-y-4">
-            {recentExams.map((exam) => (
-              <div key={exam.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                <div>
-                  <p className="font-medium text-gray-900">{exam.name}</p>
-                  <p className="text-sm text-gray-500">{exam.date}</p>
-                </div>
-                <div className={`px-3 py-1 rounded-full text-sm font-medium ${
-                  exam.score >= 90 ? 'bg-green-100 text-green-700' :
-                  exam.score >= 80 ? 'bg-blue-100 text-blue-700' :
-                  exam.score >= 60 ? 'bg-yellow-100 text-yellow-700' :
-                  'bg-red-100 text-red-700'
-                }`}>
-                  {exam.score}分
-                </div>
-              </div>
-            ))}
-          </div>
-        </motion.div>
+      <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-base font-semibold text-gray-900">最近考试</h2>
+          <button className="text-sm text-rose-500 flex items-center gap-1 hover:text-rose-600">
+            查看全部 <RiArrowRightLine className="w-4 h-4" />
+          </button>
+        </div>
 
-        {/* 最近活动 */}
-        <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.4 }}
-          className="bg-white rounded-xl p-6 shadow-sm"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-900">最近活动</h2>
-            <FiClock className="w-5 h-5 text-gray-400" />
+        {scores.length === 0 ? (
+          <div className="text-center py-8">
+            <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
+              <RiTrophyLine className="w-6 h-6 text-gray-400" />
+            </div>
+            <p className="text-sm text-gray-500">暂无考试记录</p>
+            <p className="text-xs text-gray-400 mt-1">完成一场考试开始积累成绩吧</p>
           </div>
-          <div className="space-y-4">
-            {recentActivities.map((activity) => (
-              <div key={activity.id} className="flex items-start gap-3">
-                <div className="w-2 h-2 bg-primary-500 rounded-full mt-2" />
-                <div className="flex-1">
-                  <p className="text-gray-900">{activity.text}</p>
-                  <p className="text-sm text-gray-500">{activity.time}</p>
+        ) : (
+          <div className="space-y-2">
+            {scores.map((s, i) => (
+              <div key={i} className="flex items-center justify-between p-3 rounded-xl hover:bg-gray-50 transition-colors">
+                <div className="flex items-center gap-3">
+                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${
+                    (s.score || 0) >= 85 ? 'bg-emerald-100 text-emerald-600' :
+                    (s.score || 0) >= 60 ? 'bg-amber-100 text-amber-600' :
+                    'bg-rose-100 text-rose-600'
+                  }`}>
+                    <RiTrophyLine className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-900">考试记录 #{i + 1}</p>
+                    <p className="text-xs text-gray-400">
+                      <RiTimeLine className="inline w-3 h-3 mr-0.5" />
+                      {new Date(s.date).toLocaleDateString('zh-CN')}
+                    </p>
+                  </div>
                 </div>
+                <span className={`text-sm font-bold ${
+                  (s.score || 0) >= 85 ? 'text-emerald-600' :
+                  (s.score || 0) >= 60 ? 'text-amber-600' :
+                  'text-rose-600'
+                }`}>{s.score || 0}分</span>
               </div>
             ))}
           </div>
-        </motion.div>
+        )}
       </div>
     </div>
   )

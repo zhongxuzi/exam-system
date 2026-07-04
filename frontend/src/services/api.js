@@ -34,18 +34,24 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    const message = error.response?.data?.detail || error.message || '请求失败'
+    let message = '请求失败'
+    const detail = error.response?.data?.detail
+    if (Array.isArray(detail)) {
+      message = detail.map(d => d.msg).filter(Boolean).join('; ') || '参数验证失败'
+    } else if (typeof detail === 'string') {
+      message = detail
+    } else if (error.message) {
+      message = error.message
+    }
 
     if (error.response?.status === 401) {
       localStorage.removeItem('auth-storage')
       window.location.href = '/login'
-      toast.error('登录已过期，请重新登录')
+      return Promise.reject(error)
     } else if (error.response?.status === 403) {
-      toast.error('没有权限执行此操作')
-    } else if (error.response?.status === 404) {
-      toast.error('请求的资源不存在')
-    } else if (error.response?.status >= 500) {
-      toast.error('服务器错误，请稍后重试')
+      // 静默处理，由页面自行展示
+    } else if (error.response?.status === 422) {
+      toast.error(message)
     } else {
       toast.error(message)
     }

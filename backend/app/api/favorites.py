@@ -61,3 +61,21 @@ async def remove_favorite(
     db.delete(favorite)
     db.commit()
     return {"message": "取消收藏成功"}
+
+
+@router.delete("/by-question/{question_id}")
+async def remove_favorite_by_question(
+    question_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    favorite = db.query(Favorite).filter(
+        Favorite.question_id == question_id,
+        Favorite.user_id == current_user.user_id
+    ).first()
+    if not favorite:
+        raise HTTPException(status_code=404, detail="收藏不存在")
+
+    db.delete(favorite)
+    db.commit()
+    return {"message": "取消收藏成功"}

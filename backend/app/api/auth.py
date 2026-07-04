@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Body
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import User
-from ..schemas import UserCreate, UserLogin, UserResponse, TokenResponse
+from ..schemas import UserCreate, UserLogin, UserResponse, UserUpdate, TokenResponse
 from ..auth import verify_password, get_password_hash, create_access_token, get_current_user
 
 router = APIRouter(prefix="/auth", tags=["认证"])
@@ -69,36 +69,32 @@ async def get_me(current_user: User = Depends(get_current_user)):
 
 @router.put("/profile", response_model=UserResponse)
 async def update_profile(
-    name: str = None,
-    email: str = None,
-    current_password: str = None,
-    new_password: str = None,
+    data: UserUpdate = Body(...),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    if name:
-        current_user.name = name
-    if email:
-        # 检查邮箱是否已被使用
-        existing = db.query(User).filter(User.email == email, User.user_id != current_user.user_id).first()
+    if data.name:
+        current_user.name = data.name
+    if data.email:
+        existing = db.query(User).filter(User.email == data.email, User.user_id != current_user.user_id).first()
         if existing:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="该邮箱已被使用"
             )
-        current_user.email = email
-    if new_password:
-        if not current_password:
+        current_user.email = data.email
+    if data.new_password:
+        if not data.current_password:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="请输入当前密码"
             )
-        if not verify_password(current_password, current_user.password_hash):
+        if not verify_password(data.current_password, current_user.password_hash):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="当前密码错误"
             )
-        current_user.password_hash = get_password_hash(new_password)
+        current_user.password_hash = get_password_hash(data.new_password)
 
     db.commit()
     db.refresh(current_user)
