@@ -8,13 +8,14 @@ sqlalchemy>=2.0.0
 pymysql>=1.1.0
 
 # 认证
-pyjwt>=2.8.0
 passlib[bcrypt]>=1.7.4
+bcrypt==4.0.1
 python-jose[cryptography]>=3.3.0
 
 # 数据验证
 pydantic>=2.5.0
 pydantic-settings>=2.1.0
+email-validator>=2.0.0
 
 # 工具
 python-dateutil>=2.8.0

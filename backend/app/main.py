@@ -1,20 +1,36 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy import text
+import logging
 
 from .config import settings
-from .database import engine, Base
-from .api import auth, questions, favorites, wrong_questions, exams, plans, ai, stats, comments, knowledge_points, social, dev_logs
+from .database import engine, Base, SessionLocal
+from .api import (
+    auth, questions, favorites, wrong_questions, exams, plans,
+    ai, stats, comments, knowledge_points, social, dev_logs
+)
+
+# 配置日志
+logging.basicConfig(
+    level=logging.INFO if not settings.DEBUG else logging.DEBUG,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
+logger = logging.getLogger(__name__)
 
 # 创建数据库表
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="在线考试题库系统 API",
-    description="一个支持多端同步的智能在线考试平台",
-    version="1.0.0"
+    description="智能在线考试平台，支持题库管理、AI 助学、错题分析等功能",
+    version="1.0.0",
+    docs_url="/docs",
+    redoc_url="/redoc",
 )
 
-# 配置 CORS
+# CORS 配置
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins_list,
@@ -23,28 +39,72 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+# 全局异常处理
+@app.exception_handler(SQLAlchemyError)
+async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
+    logger.error(f"Database error: {exc}", exc_info=True)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "数据库操作失败，请稍后重试"}
+    )
+
+
+@app.exception_handler(Exception)
+async def general_exception_handler(request: Request, exc: Exception):
+    logger.error(f"Unhandled error: {exc}", exc_info=True)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": f"服务器内部错误: {str(exc)}"}
+    )
+
+
 # 注册路由
-app.include_router(auth.router)
-app.include_router(questions.router)
-app.include_router(favorites.router)
-app.include_router(wrong_questions.router)
-app.include_router(exams.router)
-app.include_router(plans.router)
-app.include_router(ai.router)
-app.include_router(stats.router)
-app.include_router(comments.router)
-app.include_router(knowledge_points.router)
-app.include_router(social.router)
-app.include_router(dev_logs.router)
+routers = [
+    auth.router, questions.router, favorites.router, wrong_questions.router,
+    exams.router, plans.router, ai.router, stats.router, comments.router,
+    knowledge_points.router, social.router, dev_logs.router,
+]
+for r in routers:
+    app.include_router(r)
+
+
+@app.on_event("startup")
+async def startup_event():
+    """启动时初始化种子数据"""
+    logger.info("应用启动中...")
+    try:
+        from .seed import init_seed_data
+        db = SessionLocal()
+        try:
+            init_seed_data(db)
+        finally:
+            db.close()
+        logger.info("种子数据初始化完成")
+    except Exception as e:
+        logger.warning(f"种子数据初始化失败：{e}")
+
 
 @app.get("/")
 async def root():
     return {
-        "message": "在线考试题库系统 API",
+        "name": "在线考试题库系统 API",
         "version": "1.0.0",
-        "docs": "/docs"
+        "docs": "/docs",
+        "status": "running"
     }
+
 
 @app.get("/health")
 async def health_check():
-    return {"status": "healthy"}
+    """健康检查（含数据库探活）"""
+    try:
+        db = SessionLocal()
+        db.execute(text("SELECT 1"))
+        db.close()
+        return {"status": "healthy", "database": "connected"}
+    except Exception as e:
+        return JSONResponse(
+            status_code=503,
+            content={"status": "unhealthy", "error": str(e)}
+        )

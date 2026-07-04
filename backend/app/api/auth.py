@@ -3,13 +3,18 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import User
-from ..schemas import UserCreate, UserLogin, UserResponse, TokenResponse
+from ..schemas import UserCreate, UserLogin, UserResponse, TokenResponse, UserUpdate, MessageResponse
 from ..auth import verify_password, get_password_hash, create_access_token, get_current_user
 
 router = APIRouter(prefix="/auth", tags=["认证"])
 
-@router.post("/register", response_model=UserResponse)
+# 允许注册的角色白名单
+ALLOWED_REGISTER_ROLES = {"student", "teacher"}
+
+
+@router.post("/register", response_model=TokenResponse)
 async def register(user_data: UserCreate, db: Session = Depends(get_db)):
+    """用户注册（注册后自动登录返回 token）"""
     # 检查邮箱是否已存在
     existing_user = db.query(User).filter(User.email == user_data.email).first()
     if existing_user:
@@ -18,87 +23,99 @@ async def register(user_data: UserCreate, db: Session = Depends(get_db)):
             detail="该邮箱已被注册"
         )
 
+    # 角色校验
+    role = user_data.role or "student"
+    if role not in ALLOWED_REGISTER_ROLES:
+        role = "student"
+
     # 创建用户
     user = User(
         name=user_data.name,
         email=user_data.email,
         password_hash=get_password_hash(user_data.password),
-        role=user_data.role
+        role=role,
+        class_name=user_data.class_name,
+        grade=user_data.grade,
     )
     db.add(user)
     db.commit()
     db.refresh(user)
-    return user
+
+    # 自动登录
+    access_token = create_access_token(data={"sub": user.user_id})
+    return {"access_token": access_token, "token_type": "bearer", "user": user}
+
 
 @router.post("/login", response_model=TokenResponse)
 async def login(login_data: UserLogin, db: Session = Depends(get_db)):
-    # 查找用户
     user = db.query(User).filter(User.email == login_data.email).first()
-    if not user:
+    if not user or not verify_password(login_data.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="邮箱或密码错误"
         )
 
-    # 验证密码
-    if not verify_password(login_data.password, user.password_hash):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="邮箱或密码错误"
-        )
-
-    # 检查用户状态
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="用户已被禁用"
         )
 
-    # 创建访问令牌
     access_token = create_access_token(data={"sub": user.user_id})
+    return {"access_token": access_token, "token_type": "bearer", "user": user}
 
-    return {
-        "access_token": access_token,
-        "token_type": "bearer",
-        "user": user
-    }
 
 @router.get("/me", response_model=UserResponse)
 async def get_me(current_user: User = Depends(get_current_user)):
     return current_user
 
+
 @router.put("/profile", response_model=UserResponse)
 async def update_profile(
-    name: str = None,
-    email: str = None,
-    current_password: str = None,
-    new_password: str = None,
+    payload: UserUpdate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    if name:
-        current_user.name = name
-    if email:
-        # 检查邮箱是否已被使用
-        existing = db.query(User).filter(User.email == email, User.user_id != current_user.user_id).first()
+    """更新个人资料（支持修改基础信息和密码）"""
+    if payload.name is not None:
+        current_user.name = payload.name
+    if payload.class_name is not None:
+        current_user.class_name = payload.class_name
+    if payload.grade is not None:
+        current_user.grade = payload.grade
+    if payload.avatar is not None:
+        current_user.avatar = payload.avatar
+    if payload.bio is not None:
+        current_user.bio = payload.bio
+    if payload.email and payload.email != current_user.email:
+        existing = db.query(User).filter(
+            User.email == payload.email,
+            User.user_id != current_user.user_id
+        ).first()
         if existing:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="该邮箱已被使用"
             )
-        current_user.email = email
-    if new_password:
-        if not current_password:
+        current_user.email = payload.email
+
+    if payload.new_password:
+        if not payload.current_password:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="请输入当前密码"
             )
-        if not verify_password(current_password, current_user.password_hash):
+        if not verify_password(payload.current_password, current_user.password_hash):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="当前密码错误"
             )
-        current_user.password_hash = get_password_hash(new_password)
+        if len(payload.new_password) < 6:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="新密码长度不能少于 6 位"
+            )
+        current_user.password_hash = get_password_hash(payload.new_password)
 
     db.commit()
     db.refresh(current_user)

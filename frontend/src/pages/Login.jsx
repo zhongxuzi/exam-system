@@ -93,6 +93,13 @@ export default function Login() {
               </Link>
             </p>
           </div>
+
+          <div className="mt-4 p-3 bg-gray-50 rounded-lg text-xs text-gray-500">
+            <p className="font-medium mb-1">测试账号：</p>
+            <p>管理员：admin@example.com / admin123</p>
+            <p>教师：teacher@example.com / teacher123</p>
+            <p>学生：student@example.com / student123</p>
+          </div>
         </div>
       </motion.div>
     </div>

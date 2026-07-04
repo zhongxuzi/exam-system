@@ -45,8 +45,8 @@ export default function Register() {
     })
 
     if (result.success) {
-      toast.success('注册成功，请登录')
-      navigate('/login')
+      toast.success('注册成功')
+      navigate('/')
     } else {
       toast.error(result.error)
     }

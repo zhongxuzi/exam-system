@@ -1,14 +1,45 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import datetime
 
 from ..database import get_db
-from ..models import Exam, ExamRecord, Question, User
-from ..schemas import ExamCreate, ExamResponse, ExamSubmit
+from ..models import Exam, ExamRecord, Question, User, WrongQuestion
+from ..schemas import ExamCreate, ExamResponse, ExamSubmit, ExamRecordResponse, ExamSubmitResponse
 from ..auth import get_current_user, require_role
 
 router = APIRouter(prefix="/exams", tags=["考试"])
+
+
+def _normalize_answer(ans) -> str:
+    """标准化答案，用于对比"""
+    if ans is None:
+        return ""
+    if isinstance(ans, list):
+        return ",".join(sorted([str(x).strip().upper() for x in ans]))
+    s = str(ans).strip().upper()
+    # multiple_choice 支持逗号分隔，排序后再对比
+    if "," in s:
+        parts = [p.strip() for p in s.split(",") if p.strip()]
+        return ",".join(sorted(parts))
+    return s
+
+
+def _to_response(exam: Exam) -> dict:
+    """将 Exam 转为响应 dict，包含 question_count"""
+    return {
+        "exam_id": exam.exam_id,
+        "title": exam.title,
+        "description": exam.description,
+        "duration": exam.duration or 0,
+        "total_score": exam.total_score or 0,
+        "question_count": len(exam.question_ids) if exam.question_ids else 0,
+        "status": exam.status,
+        "start_time": exam.start_time,
+        "end_time": exam.end_time,
+        "created_at": exam.created_at,
+    }
+
 
 @router.get("", response_model=List[ExamResponse])
 async def get_exams(
@@ -21,8 +52,9 @@ async def get_exams(
     query = db.query(Exam)
     if status:
         query = query.filter(Exam.status == status)
-    exams = query.offset(skip).limit(limit).all()
-    return exams
+    exams = query.order_by(Exam.created_at.desc()).offset(skip).limit(limit).all()
+    return [_to_response(e) for e in exams]
+
 
 @router.post("", response_model=ExamResponse)
 async def create_exam(
@@ -30,7 +62,10 @@ async def create_exam(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("teacher", "admin"))
 ):
-    # 验证题目是否存在
+    # 验证题目
+    if not exam_data.question_ids:
+        raise HTTPException(status_code=400, detail="至少选择一道题目")
+
     for qid in exam_data.question_ids:
         question = db.query(Question).filter(Question.question_id == qid).first()
         if not question:
@@ -51,7 +86,8 @@ async def create_exam(
     db.add(exam)
     db.commit()
     db.refresh(exam)
-    return exam
+    return _to_response(exam)
+
 
 @router.get("/{exam_id}", response_model=ExamResponse)
 async def get_exam(
@@ -62,7 +98,8 @@ async def get_exam(
     exam = db.query(Exam).filter(Exam.exam_id == exam_id).first()
     if not exam:
         raise HTTPException(status_code=404, detail="考试不存在")
-    return exam
+    return _to_response(exam)
+
 
 @router.get("/{exam_id}/questions")
 async def get_exam_questions(
@@ -74,10 +111,16 @@ async def get_exam_questions(
     if not exam:
         raise HTTPException(status_code=404, detail="考试不存在")
 
-    questions = db.query(Question).filter(Question.question_id.in_(exam.question_ids)).all()
-    return questions
+    if not exam.question_ids:
+        return []
 
-@router.post("/{exam_id}/submit")
+    questions = db.query(Question).filter(Question.question_id.in_(exam.question_ids)).all()
+    # 按考试题目顺序返回
+    question_map = {q.question_id: q for q in questions}
+    return [question_map[qid] for qid in exam.question_ids if qid in question_map]
+
+
+@router.post("/{exam_id}/submit", response_model=ExamSubmitResponse)
 async def submit_exam(
     exam_id: str,
     submit_data: ExamSubmit,
@@ -88,31 +131,71 @@ async def submit_exam(
     if not exam:
         raise HTTPException(status_code=404, detail="考试不存在")
 
-    # 检查是否已提交
+    # 允许重考：删除旧记录（可选：也可以保留历史）
     existing = db.query(ExamRecord).filter(
         ExamRecord.exam_id == exam_id,
         ExamRecord.user_id == current_user.user_id
     ).first()
     if existing:
-        raise HTTPException(status_code=400, detail="已提交过该考试")
+        db.delete(existing)
+        db.commit()
 
-    # 计算得分（客观题自动评分）
+    # 计算得分
     score = 0
-    questions = db.query(Question).filter(Question.question_id.in_(exam.question_ids)).all()
+    correct_count = 0
+    wrong_count = 0
+    correctness = {}
+    question_scores = exam.question_scores or {}
+
+    questions = db.query(Question).filter(Question.question_id.in_(exam.question_ids or [])).all()
     question_map = {q.question_id: q for q in questions}
 
-    for qid, answer in submit_data.answers.items():
+    for qid, user_ans in (submit_data.answers or {}).items():
         question = question_map.get(qid)
-        if question and question.type in ['single_choice', 'multiple_choice']:
-            if answer == question.answer:
-                score += exam.question_scores.get(qid, 0)
+        if not question:
+            continue
+
+        if question.type in ('single_choice', 'multiple_choice'):
+            is_correct = _normalize_answer(user_ans) == _normalize_answer(question.answer)
+        else:
+            # 主观题：简单包含匹配（后续可由老师批阅）
+            is_correct = str(user_ans).strip().lower() == str(question.answer).strip().lower()
+
+        correctness[qid] = is_correct
+        # 更新题目统计
+        question.total_attempts = (question.total_attempts or 0) + 1
+        if is_correct:
+            correct_count += 1
+            score += question_scores.get(qid, 0)
+            question.correct_count = (question.correct_count or 0) + 1
+        else:
+            wrong_count += 1
+            # 自动加入错题本
+            wq = db.query(WrongQuestion).filter(
+                WrongQuestion.user_id == current_user.user_id,
+                WrongQuestion.question_id == qid
+            ).first()
+            if wq:
+                wq.retry_count = (wq.retry_count or 0) + 1
+                wq.user_answer = str(user_ans)
+                wq.exam_id = exam_id
+            else:
+                db.add(WrongQuestion(
+                    user_id=current_user.user_id,
+                    question_id=qid,
+                    exam_id=exam_id,
+                    user_answer=str(user_ans),
+                    correct_answer=str(question.answer)
+                ))
 
     # 创建考试记录
     record = ExamRecord(
         exam_id=exam_id,
         user_id=current_user.user_id,
         answers=submit_data.answers,
+        correctness=correctness,
         score=score,
+        duration=submit_data.duration,
         start_time=datetime.utcnow(),
         end_time=datetime.utcnow(),
         status="submitted"
@@ -121,13 +204,52 @@ async def submit_exam(
     db.commit()
     db.refresh(record)
 
-    return {"record_id": record.record_id, "score": score, "message": "提交成功"}
+    return {
+        "record_id": record.record_id,
+        "score": score,
+        "total_score": exam.total_score or 0,
+        "correct_count": correct_count,
+        "wrong_count": wrong_count,
+        "message": "提交成功"
+    }
 
-@router.get("/{exam_id}/records")
+
+@router.get("/{exam_id}/records", response_model=List[ExamRecordResponse])
 async def get_exam_records(
     exam_id: str,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    records = db.query(ExamRecord).filter(ExamRecord.exam_id == exam_id).all()
-    return records
+    """获取考试记录（学生只能看自己，教师/管理员看全部）"""
+    query = db.query(ExamRecord).filter(ExamRecord.exam_id == exam_id)
+    if current_user.role == "student":
+        query = query.filter(ExamRecord.user_id == current_user.user_id)
+    return query.order_by(ExamRecord.created_at.desc()).all()
+
+
+@router.get("/{exam_id}/my-record", response_model=Optional[ExamRecordResponse])
+async def get_my_exam_record(
+    exam_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """获取当前用户在该考试中的记录"""
+    record = db.query(ExamRecord).filter(
+        ExamRecord.exam_id == exam_id,
+        ExamRecord.user_id == current_user.user_id
+    ).order_by(ExamRecord.created_at.desc()).first()
+    return record
+
+
+@router.delete("/{exam_id}")
+async def delete_exam(
+    exam_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("teacher", "admin"))
+):
+    exam = db.query(Exam).filter(Exam.exam_id == exam_id).first()
+    if not exam:
+        raise HTTPException(status_code=404, detail="考试不存在")
+    db.delete(exam)
+    db.commit()
+    return {"message": "删除成功"}

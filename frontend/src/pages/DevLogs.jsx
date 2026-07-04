@@ -1,59 +1,12 @@
-import { useState } from 'react'
-import { motion } from 'framer-motion'
-import { FiGitCommit, FiFile, FiClock, FiFilter, FiCode } from 'react-icons/fi'
-
-const mockLogs = [
-  {
-    id: 1,
-    module: 'question',
-    moduleName: '题库管理',
-    commitId: 'a1b2c3d',
-    files: ['backend/app/api/questions.py', 'frontend/src/pages/QuestionBank.jsx'],
-    description: '完成题库CRUD功能，支持搜索、筛选和分页',
-    author: '开发者',
-    createdAt: '2024-01-15 10:30'
-  },
-  {
-    id: 2,
-    module: 'exam',
-    moduleName: '考试管理',
-    commitId: 'e4f5g6h',
-    files: ['backend/app/api/exams.py', 'frontend/src/pages/ExamPage.jsx'],
-    description: '实现考试创建、答题和自动评分功能',
-    author: '开发者',
-    createdAt: '2024-01-14 16:45'
-  },
-  {
-    id: 3,
-    module: 'ai',
-    moduleName: 'AI功能',
-    commitId: 'i7j8k9l',
-    files: ['backend/app/api/ai.py', 'frontend/src/pages/AIAssistant.jsx'],
-    description: '集成AI学习助手、智能出题和错题诊断功能',
-    author: '开发者',
-    createdAt: '2024-01-13 14:20'
-  },
-  {
-    id: 4,
-    module: 'auth',
-    moduleName: '用户认证',
-    commitId: 'm0n1o2p',
-    files: ['backend/app/auth.py', 'backend/app/api/auth.py', 'frontend/src/stores/authStore.js'],
-    description: '实现JWT认证、用户注册登录和个人资料管理',
-    author: '开发者',
-    createdAt: '2024-01-12 09:15'
-  },
-  {
-    id: 5,
-    module: 'favorite',
-    moduleName: '收藏功能',
-    commitId: 'q3r4s5t',
-    files: ['backend/app/api/favorites.py', 'frontend/src/pages/Favorites.jsx'],
-    description: '完成题目收藏和取消收藏功能',
-    author: '开发者',
-    createdAt: '2024-01-11 11:30'
-  }
-]
+import { useState, useEffect } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  FiCode, FiClock, FiFilter, FiPlus, FiTrash, FiX,
+  FiFile, FiUser
+} from 'react-icons/fi'
+import toast from 'react-hot-toast'
+import api from '../services/api'
+import { useAuthStore } from '../stores/authStore'
 
 const moduleColors = {
   question: 'bg-blue-100 text-blue-700',
@@ -63,24 +16,116 @@ const moduleColors = {
   favorite: 'bg-pink-100 text-pink-700',
   plan: 'bg-yellow-100 text-yellow-700',
   comment: 'bg-teal-100 text-teal-700',
-  analysis: 'bg-indigo-100 text-indigo-700'
+  analysis: 'bg-indigo-100 text-indigo-700',
+  social: 'bg-cyan-100 text-cyan-700',
+  knowledge: 'bg-lime-100 text-lime-700'
+}
+
+const formatDate = (s) => {
+  if (!s) return ''
+  try {
+    return new Date(s).toLocaleString('zh-CN', { hour12: false })
+  } catch {
+    return s
+  }
 }
 
 export default function DevLogs() {
-  const [logs] = useState(mockLogs)
+  const { user } = useAuthStore()
+  const canEdit = ['developer', 'admin', 'teacher'].includes(user?.role)
+
+  const [logs, setLogs] = useState([])
+  const [loading, setLoading] = useState(true)
   const [moduleFilter, setModuleFilter] = useState('all')
 
-  const modules = ['all', ...new Set(logs.map(l => l.module))]
+  const [showForm, setShowForm] = useState(false)
+  const [form, setForm] = useState({
+    module: '',
+    commit_id: '',
+    files: '',
+    description: ''
+  })
+  const [submitting, setSubmitting] = useState(false)
 
-  const filtered = moduleFilter === 'all' ? logs : logs.filter(l => l.module === moduleFilter)
+  useEffect(() => {
+    loadLogs()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moduleFilter])
+
+  const loadLogs = async () => {
+    setLoading(true)
+    try {
+      const params = {}
+      if (moduleFilter !== 'all') params.module = moduleFilter
+      const res = await api.get('/dev-logs', { params })
+      setLogs(Array.isArray(res.data) ? res.data : [])
+    } catch (e) {
+      toast.error('加载开发记录失败')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    if (!form.module.trim() || !form.description.trim()) {
+      toast.error('请填写模块和描述')
+      return
+    }
+    setSubmitting(true)
+    try {
+      const files = form.files
+        .split(/[\n,，]/)
+        .map(f => f.trim())
+        .filter(Boolean)
+      await api.post('/dev-logs', {
+        module: form.module.trim(),
+        commit_id: form.commit_id.trim() || undefined,
+        files,
+        description: form.description.trim()
+      })
+      toast.success('已添加')
+      setShowForm(false)
+      setForm({ module: '', commit_id: '', files: '', description: '' })
+      loadLogs()
+    } catch (e) {
+      // 拦截器已处理
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('确定要删除这条日志吗？')) return
+    try {
+      await api.delete(`/dev-logs/${id}`)
+      toast.success('已删除')
+      setLogs(prev => prev.filter(l => l.log_id !== id))
+    } catch (e) {
+      // 拦截器已处理
+    }
+  }
+
+  const modules = ['all', ...Array.from(new Set(logs.map(l => l.module).filter(Boolean)))]
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <h1 className="text-2xl font-bold text-gray-900">开发记录</h1>
-        <div className="flex items-center gap-2 text-sm text-gray-500">
-          <FiClock className="w-4 h-4" />
-          <span>共 {logs.length} 条记录</span>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 text-sm text-gray-500">
+            <FiClock className="w-4 h-4" />
+            <span>共 {logs.length} 条记录</span>
+          </div>
+          {canEdit && (
+            <button
+              onClick={() => setShowForm(true)}
+              className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+            >
+              <FiPlus className="w-4 h-4" />
+              新增记录
+            </button>
+          )}
         </div>
       </div>
 
@@ -97,59 +142,169 @@ export default function DevLogs() {
                 : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
             }`}
           >
-            {m === 'all' ? '全部' : mockLogs.find(l => l.module === m)?.moduleName || m}
+            {m === 'all' ? '全部' : m}
           </button>
         ))}
       </div>
 
-      {/* 日志列表 */}
-      <div className="space-y-4">
-        {filtered.map((log, index) => (
-          <motion.div
-            key={log.id}
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: index * 0.05 }}
-            className="bg-white rounded-xl p-6 shadow-sm"
-          >
-            <div className="flex items-start gap-4">
-              <div className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center flex-shrink-0">
-                <FiGitCommit className="w-5 h-5 text-gray-600" />
-              </div>
-              
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-3 flex-wrap">
-                  <span className={`px-2 py-1 rounded text-xs font-medium ${moduleColors[log.module] || 'bg-gray-100 text-gray-700'}`}>
-                    {log.moduleName}
-                  </span>
-                  <code className="text-xs bg-gray-100 px-2 py-1 rounded font-mono text-gray-600">
-                    {log.commitId}
-                  </code>
-                  <span className="text-sm text-gray-500">{log.createdAt}</span>
-                </div>
-
-                <p className="mt-2 text-gray-900 font-medium">{log.description}</p>
-
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {log.files.map((file, i) => (
-                    <span key={i} className="flex items-center gap-1 text-xs bg-gray-50 px-2 py-1 rounded text-gray-600">
-                      <FiFile className="w-3 h-3" />
-                      <span className="truncate max-w-[200px]">{file.split('/').pop()}</span>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        ))}
-      </div>
-
-      {filtered.length === 0 && (
-        <div className="text-center py-12">
+      {/* 列表 */}
+      {loading ? (
+        <div className="text-center text-gray-500 py-12">加载中...</div>
+      ) : logs.length === 0 ? (
+        <div className="text-center py-12 bg-white rounded-xl shadow-sm">
           <FiCode className="w-12 h-12 text-gray-300 mx-auto mb-4" />
           <p className="text-gray-500">暂无开发记录</p>
         </div>
+      ) : (
+        <div className="space-y-4">
+          {logs.map((log, index) => (
+            <motion.div
+              key={log.log_id}
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: index * 0.05 }}
+              className="bg-white rounded-xl p-6 shadow-sm"
+            >
+              <div className="flex items-start gap-4">
+                <div className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center flex-shrink-0">
+                  <FiCode className="w-5 h-5 text-gray-600" />
+                </div>
+
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <span className={`px-2 py-1 rounded text-xs font-medium ${moduleColors[log.module] || 'bg-gray-100 text-gray-700'}`}>
+                      {log.module}
+                    </span>
+                    {log.commit_id && (
+                      <code className="text-xs bg-gray-100 px-2 py-1 rounded font-mono text-gray-600">
+                        {log.commit_id}
+                      </code>
+                    )}
+                    {log.author && (
+                      <span className="text-sm text-gray-500 flex items-center gap-1">
+                        <FiUser className="w-3 h-3" /> {log.author}
+                      </span>
+                    )}
+                    <span className="text-sm text-gray-500 ml-auto">
+                      {formatDate(log.created_at)}
+                    </span>
+                    {canEdit && (
+                      <button
+                        onClick={() => handleDelete(log.log_id)}
+                        className="p-1.5 text-red-500 hover:bg-red-50 rounded"
+                        title="删除"
+                      >
+                        <FiTrash className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+
+                  <p className="mt-2 text-gray-900 font-medium whitespace-pre-wrap">{log.description}</p>
+
+                  {Array.isArray(log.files) && log.files.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {log.files.map((file, i) => (
+                        <span key={i} className="flex items-center gap-1 text-xs bg-gray-50 px-2 py-1 rounded text-gray-600">
+                          <FiFile className="w-3 h-3" />
+                          <span className="truncate max-w-[240px]">{file}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          ))}
+        </div>
       )}
+
+      {/* 新增记录弹窗 */}
+      <AnimatePresence>
+        {showForm && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4"
+            onClick={() => setShowForm(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.9, y: 20 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-xl shadow-lg max-w-lg w-full"
+            >
+              <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+                <h3 className="text-lg font-semibold">新增开发记录</h3>
+                <button onClick={() => setShowForm(false)} className="text-gray-400 hover:text-gray-600">
+                  <FiX className="w-5 h-5" />
+                </button>
+              </div>
+              <form onSubmit={handleSubmit} className="p-6 space-y-4">
+                <div>
+                  <label className="block text-sm text-gray-700 mb-1">模块 *</label>
+                  <input
+                    type="text"
+                    value={form.module}
+                    onChange={(e) => setForm(prev => ({ ...prev, module: e.target.value }))}
+                    placeholder="如 question / exam / auth"
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm text-gray-700 mb-1">Commit ID</label>
+                  <input
+                    type="text"
+                    value={form.commit_id}
+                    onChange={(e) => setForm(prev => ({ ...prev, commit_id: e.target.value }))}
+                    placeholder="可选"
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm text-gray-700 mb-1">相关文件（每行一个 / 逗号分隔）</label>
+                  <textarea
+                    value={form.files}
+                    onChange={(e) => setForm(prev => ({ ...prev, files: e.target.value }))}
+                    rows={3}
+                    placeholder="frontend/src/pages/Xxx.jsx"
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none resize-none font-mono text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm text-gray-700 mb-1">描述 *</label>
+                  <textarea
+                    value={form.description}
+                    onChange={(e) => setForm(prev => ({ ...prev, description: e.target.value }))}
+                    rows={4}
+                    placeholder="本次改动说明..."
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none resize-none"
+                    required
+                  />
+                </div>
+                <div className="flex gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowForm(false)}
+                    className="flex-1 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="flex-1 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50"
+                  >
+                    {submitting ? '提交中...' : '提交'}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

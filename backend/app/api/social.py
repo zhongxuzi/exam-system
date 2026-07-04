@@ -2,126 +2,143 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from pydantic import BaseModel
-from datetime import datetime
 
 from ..database import get_db
-from ..models import User
+from ..models import User, Discussion, Share
+from ..schemas import DiscussionCreate, DiscussionResponse, ShareCreate, ShareResponse
 from ..auth import get_current_user
 
 router = APIRouter(prefix="/social", tags=["社交分享"])
 
-# 使用内存存储讨论数据（生产环境应使用数据库）
-discussions_db = []
-share_links_db = []
-
-class DiscussionCreate(BaseModel):
-    title: str
-    content: str
-    tags: List[str] = []
-
-class DiscussionResponse(BaseModel):
-    id: str
-    title: str
-    content: str
-    author: str
-    author_id: str
-    tags: List[str]
-    replies: int
-    created_at: str
-
-class ShareLinkCreate(BaseModel):
-    type: str  # exam, question, wrong_questions
-    target_id: str
-    message: Optional[str] = ""
 
 class ReplyCreate(BaseModel):
     content: str
 
+
+def _to_discussion_response(d: Discussion, users: dict):
+    author = users.get(d.user_id)
+    return {
+        "discussion_id": d.discussion_id,
+        "user_id": d.user_id,
+        "author": author.name if author else "匿名",
+        "title": d.title,
+        "content": d.content,
+        "tags": d.tags or [],
+        "likes": d.likes or 0,
+        "replies": d.replies or 0,
+        "created_at": d.created_at,
+    }
+
+
 @router.get("/discussions", response_model=List[DiscussionResponse])
 async def get_discussions(
     tag: Optional[str] = None,
+    keyword: Optional[str] = None,
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    result = discussions_db
+    query = db.query(Discussion)
+    if keyword:
+        query = query.filter(Discussion.title.contains(keyword))
+    discussions = query.order_by(Discussion.created_at.desc()).offset(skip).limit(limit).all()
+
     if tag:
-        result = [d for d in result if tag in d.get("tags", [])]
-    return result[skip:skip+limit]
+        discussions = [d for d in discussions if d.tags and tag in d.tags]
+
+    uids = list({d.user_id for d in discussions})
+    users = {u.user_id: u for u in db.query(User).filter(User.user_id.in_(uids)).all()} if uids else {}
+    return [_to_discussion_response(d, users) for d in discussions]
+
 
 @router.post("/discussions", response_model=DiscussionResponse)
 async def create_discussion(
     data: DiscussionCreate,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    import uuid
-    discussion = {
-        "id": str(uuid.uuid4()),
-        "title": data.title,
-        "content": data.content,
-        "author": current_user.name,
-        "author_id": current_user.user_id,
-        "tags": data.tags,
-        "replies": 0,
-        "reply_list": [],
-        "created_at": datetime.utcnow().isoformat()
-    }
-    discussions_db.append(discussion)
-    return discussion
+    d = Discussion(
+        user_id=current_user.user_id,
+        title=data.title,
+        content=data.content,
+        tags=data.tags or [],
+    )
+    db.add(d)
+    db.commit()
+    db.refresh(d)
+    return _to_discussion_response(d, {current_user.user_id: current_user})
 
-@router.get("/discussions/{discussion_id}")
+
+@router.get("/discussions/{discussion_id}", response_model=DiscussionResponse)
 async def get_discussion(
     discussion_id: str,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    for d in discussions_db:
-        if d["id"] == discussion_id:
-            return d
-    raise HTTPException(status_code=404, detail="讨论不存在")
+    d = db.query(Discussion).filter(Discussion.discussion_id == discussion_id).first()
+    if not d:
+        raise HTTPException(status_code=404, detail="讨论不存在")
+    author = db.query(User).filter(User.user_id == d.user_id).first()
+    return _to_discussion_response(d, {d.user_id: author} if author else {})
 
-@router.post("/discussions/{discussion_id}/reply")
-async def reply_discussion(
+
+@router.post("/discussions/{discussion_id}/like")
+async def like_discussion(
     discussion_id: str,
-    data: ReplyCreate,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    for d in discussions_db:
-        if d["id"] == discussion_id:
-            reply = {
-                "author": current_user.name,
-                "author_id": current_user.user_id,
-                "content": data.content,
-                "created_at": datetime.utcnow().isoformat()
-            }
-            d.setdefault("reply_list", []).append(reply)
-            d["replies"] += 1
-            return reply
-    raise HTTPException(status_code=404, detail="讨论不存在")
+    d = db.query(Discussion).filter(Discussion.discussion_id == discussion_id).first()
+    if not d:
+        raise HTTPException(status_code=404, detail="讨论不存在")
+    d.likes = (d.likes or 0) + 1
+    db.commit()
+    return {"likes": d.likes}
 
-@router.post("/share")
-async def create_share_link(
-    data: ShareLinkCreate,
+
+@router.delete("/discussions/{discussion_id}")
+async def delete_discussion(
+    discussion_id: str,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    import uuid
-    share_id = str(uuid.uuid4())[:8]
-    link = {
-        "share_id": share_id,
-        "type": data.type,
-        "target_id": data.target_id,
-        "message": data.message,
-        "shared_by": current_user.name,
-        "created_at": datetime.utcnow().isoformat()
-    }
-    share_links_db.append(link)
-    return {"share_link": f"/share/{share_id}", "message": "分享链接已生成"}
+    d = db.query(Discussion).filter(Discussion.discussion_id == discussion_id).first()
+    if not d:
+        raise HTTPException(status_code=404, detail="讨论不存在")
+    if d.user_id != current_user.user_id and current_user.role not in ("admin",):
+        raise HTTPException(status_code=403, detail="无权限删除")
+    db.delete(d)
+    db.commit()
+    return {"message": "删除成功"}
+
+
+@router.post("/share", response_model=ShareResponse)
+async def create_share(
+    data: ShareCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    share = Share(
+        user_id=current_user.user_id,
+        type=data.type,
+        target_id=data.target_id,
+    )
+    db.add(share)
+    db.commit()
+    db.refresh(share)
+    share.share_link = f"/share/{share.share_id}"
+    db.commit()
+    return share
+
 
 @router.get("/share/{share_id}")
 async def get_share(
     share_id: str,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    for link in share_links_db:
-        if link["share_id"] == share_id:
-            return link
-    raise HTTPException(status_code=404, detail="分享链接不存在或已失效")
+    share = db.query(Share).filter(Share.share_id == share_id).first()
+    if not share:
+        raise HTTPException(status_code=404, detail="分享链接不存在或已失效")
+    return share

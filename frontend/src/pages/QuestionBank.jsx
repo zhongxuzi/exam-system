@@ -1,205 +1,431 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
-import { FiSearch, FiFilter, FiPlus, FiHeart, FiEdit2, FiTrash2 } from 'react-icons/fi'
 import toast from 'react-hot-toast'
+import {
+  FiSearch, FiHeart, FiEdit2, FiTrash2, FiPlus, FiTag
+} from 'react-icons/fi'
+import api from '../services/api'
+import { useAuthStore } from '../stores/authStore'
 
-const mockQuestions = [
-  {
-    id: 1,
-    content: '下列哪个是 Python 的内置数据类型？',
-    type: 'single_choice',
-    options: ['Array', 'List', 'Vector', 'LinkedList'],
-    answer: 'B',
-    difficulty: 'easy',
-    knowledge_points: ['Python基础', '数据类型'],
-    tags: ['Python', '基础']
-  },
-  {
-    id: 2,
-    content: 'HTTP 状态码 404 表示什么？',
-    type: 'single_choice',
-    options: ['服务器错误', '未找到资源', '请求成功', '重定向'],
-    answer: 'B',
-    difficulty: 'easy',
-    knowledge_points: ['HTTP协议'],
-    tags: ['Web', 'HTTP']
-  },
-  {
-    id: 3,
-    content: '请解释什么是闭包（Closure）？',
-    type: 'text',
-    answer: '闭包是指有权访问另一个函数作用域中变量的函数。',
-    difficulty: 'medium',
-    knowledge_points: ['JavaScript', '函数'],
-    tags: ['JavaScript', '进阶']
-  },
-  {
-    id: 4,
-    content: '以下哪些是合法的 CSS 选择器？',
-    type: 'multiple_choice',
-    options: ['.class', '#id', '*element', ':hover'],
-    answer: 'A,B,D',
-    difficulty: 'medium',
-    knowledge_points: ['CSS', '选择器'],
-    tags: ['CSS', '前端']
-  },
-]
-
-const difficultyMap = {
-  easy: { label: '简单', color: 'bg-green-100 text-green-700' },
-  medium: { label: '中等', color: 'bg-yellow-100 text-yellow-700' },
-  hard: { label: '困难', color: 'bg-red-100 text-red-700' },
+const typeLabel = {
+  single: '单选题',
+  multiple: '多选题',
+  judge: '判断题',
+  text: '主观题'
 }
 
-const typeMap = {
-  single_choice: '单选题',
-  multiple_choice: '多选题',
-  text: '问答题',
-  code: '编程题',
+const difficultyLabel = {
+  easy: '简单',
+  medium: '中等',
+  hard: '困难'
+}
+
+const difficultyColor = {
+  easy: 'bg-green-100 text-green-700',
+  medium: 'bg-yellow-100 text-yellow-700',
+  hard: 'bg-red-100 text-red-700'
 }
 
 export default function QuestionBank() {
-  const [questions, setQuestions] = useState(mockQuestions)
-  const [searchTerm, setSearchTerm] = useState('')
-  const [selectedDifficulty, setSelectedDifficulty] = useState('')
-  const [selectedType, setSelectedType] = useState('')
-  const [favorites, setFavorites] = useState(new Set())
+  const { user } = useAuthStore()
+  const isTeacher = user?.role === 'teacher' || user?.role === 'admin'
 
-  const filteredQuestions = questions.filter(q => {
-    const matchSearch = q.content.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                       q.tags.some(t => t.toLowerCase().includes(searchTerm.toLowerCase()))
-    const matchDifficulty = !selectedDifficulty || q.difficulty === selectedDifficulty
-    const matchType = !selectedType || q.type === selectedType
-    return matchSearch && matchDifficulty && matchType
+  const [questions, setQuestions] = useState([])
+  const [favIds, setFavIds] = useState(new Set())
+  const [loading, setLoading] = useState(true)
+  const [keyword, setKeyword] = useState('')
+  const [type, setType] = useState('')
+  const [difficulty, setDifficulty] = useState('')
+
+  const [showForm, setShowForm] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const [formData, setFormData] = useState({
+    type: 'single',
+    content: '',
+    options: ['', '', '', ''],
+    answer: '',
+    analysis: '',
+    knowledge_points: '',
+    tags: '',
+    difficulty: 'easy',
+    subject: ''
   })
 
-  const toggleFavorite = (questionId) => {
-    setFavorites(prev => {
-      const newFavorites = new Set(prev)
-      if (newFavorites.has(questionId)) {
-        newFavorites.delete(questionId)
+  useEffect(() => {
+    loadFavorites()
+  }, [])
+
+  useEffect(() => {
+    loadQuestions()
+  }, [keyword, type, difficulty])
+
+  const loadQuestions = async () => {
+    setLoading(true)
+    try {
+      const params = {}
+      if (keyword) params.keyword = keyword
+      if (type) params.type = type
+      if (difficulty) params.difficulty = difficulty
+      const res = await api.get('/questions', { params })
+      setQuestions(Array.isArray(res.data) ? res.data : [])
+    } catch (e) {
+      // handled
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const loadFavorites = async () => {
+    try {
+      const res = await api.get('/favorites')
+      const ids = new Set((res.data || []).map(f => f.question_id))
+      setFavIds(ids)
+    } catch (e) {}
+  }
+
+  const toggleFavorite = async (q) => {
+    if (favIds.has(q.question_id)) {
+      try {
+        await api.delete(`/favorites/by-question/${q.question_id}`)
+        const s = new Set(favIds)
+        s.delete(q.question_id)
+        setFavIds(s)
         toast.success('已取消收藏')
-      } else {
-        newFavorites.add(questionId)
+      } catch (e) {}
+    } else {
+      try {
+        await api.post('/favorites', { question_id: q.question_id })
+        const s = new Set(favIds)
+        s.add(q.question_id)
+        setFavIds(s)
         toast.success('已收藏')
-      }
-      return newFavorites
+      } catch (e) {}
+    }
+  }
+
+  const openCreate = () => {
+    setEditing(null)
+    setFormData({
+      type: 'single',
+      content: '',
+      options: ['', '', '', ''],
+      answer: '',
+      analysis: '',
+      knowledge_points: '',
+      tags: '',
+      difficulty: 'easy',
+      subject: ''
     })
+    setShowForm(true)
+  }
+
+  const openEdit = (q) => {
+    setEditing(q)
+    setFormData({
+      type: q.type || 'single',
+      content: q.content || '',
+      options: q.options && q.options.length ? q.options : ['', '', '', ''],
+      answer: q.answer || '',
+      analysis: q.analysis || '',
+      knowledge_points: (q.knowledge_points || []).join(','),
+      tags: (q.tags || []).join(','),
+      difficulty: q.difficulty || 'easy',
+      subject: q.subject || ''
+    })
+    setShowForm(true)
+  }
+
+  const submitForm = async (e) => {
+    e.preventDefault()
+    const payload = {
+      type: formData.type,
+      content: formData.content,
+      options: ['single', 'multiple', 'judge'].includes(formData.type) ? formData.options.filter(Boolean) : [],
+      answer: formData.answer,
+      analysis: formData.analysis,
+      knowledge_points: formData.knowledge_points.split(',').map(s => s.trim()).filter(Boolean),
+      tags: formData.tags.split(',').map(s => s.trim()).filter(Boolean),
+      difficulty: formData.difficulty,
+      subject: formData.subject
+    }
+    try {
+      if (editing) {
+        await api.put(`/questions/${editing.question_id}`, payload)
+        toast.success('更新成功')
+      } else {
+        await api.post('/questions', payload)
+        toast.success('创建成功')
+      }
+      setShowForm(false)
+      loadQuestions()
+    } catch (e) {}
+  }
+
+  const deleteQuestion = async (q) => {
+    if (!window.confirm('确定要删除这道题目吗？')) return
+    try {
+      await api.delete(`/questions/${q.question_id}`)
+      toast.success('已删除')
+      setQuestions(prev => prev.filter(x => x.question_id !== q.question_id))
+    } catch (e) {}
   }
 
   return (
-    <div className="space-y-6">
-      {/* 页面标题 */}
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">题库管理</h1>
-        <button className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors">
-          <FiPlus className="w-4 h-4" />
-          添加题目
-        </button>
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-gray-900">题库</h1>
+        {isTeacher && (
+          <button
+            onClick={openCreate}
+            className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+          >
+            <FiPlus className="w-4 h-4" /> 添加题目
+          </button>
+        )}
       </div>
 
-      {/* 搜索和筛选 */}
-      <div className="bg-white rounded-xl p-4 shadow-sm">
-        <div className="flex flex-col sm:flex-row gap-4">
-          <div className="flex-1 relative">
-            <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="搜索题目内容或标签..."
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none"
-            />
-          </div>
-          <select
-            value={selectedDifficulty}
-            onChange={(e) => setSelectedDifficulty(e.target.value)}
-            className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none"
-          >
-            <option value="">所有难度</option>
-            <option value="easy">简单</option>
-            <option value="medium">中等</option>
-            <option value="hard">困难</option>
-          </select>
-          <select
-            value={selectedType}
-            onChange={(e) => setSelectedType(e.target.value)}
-            className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none"
-          >
-            <option value="">所有题型</option>
-            <option value="single_choice">单选题</option>
-            <option value="multiple_choice">多选题</option>
-            <option value="text">问答题</option>
-            <option value="code">编程题</option>
-          </select>
+      <div className="bg-white rounded-lg shadow p-4 flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            placeholder="搜索题目..."
+            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none"
+          />
         </div>
+        <select
+          value={type}
+          onChange={(e) => setType(e.target.value)}
+          className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
+        >
+          <option value="">全部题型</option>
+          <option value="single">单选题</option>
+          <option value="multiple">多选题</option>
+          <option value="judge">判断题</option>
+          <option value="text">主观题</option>
+        </select>
+        <select
+          value={difficulty}
+          onChange={(e) => setDifficulty(e.target.value)}
+          className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
+        >
+          <option value="">全部难度</option>
+          <option value="easy">简单</option>
+          <option value="medium">中等</option>
+          <option value="hard">困难</option>
+        </select>
       </div>
 
-      {/* 题目列表 */}
-      <div className="space-y-4">
-        {filteredQuestions.map((question, index) => (
-          <motion.div
-            key={question.id}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.05 }}
-            className="bg-white rounded-xl p-6 shadow-sm hover:shadow-md transition-shadow"
-          >
-            <div className="flex items-start justify-between">
-              <div className="flex-1">
-                <div className="flex items-center gap-2 mb-2">
-                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${difficultyMap[question.difficulty].color}`}>
-                    {difficultyMap[question.difficulty].label}
-                  </span>
-                  <span className="px-2 py-1 bg-gray-100 text-gray-600 rounded-full text-xs">
-                    {typeMap[question.type]}
-                  </span>
-                </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">{question.content}</h3>
-                {question.options && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
-                    {question.options.map((option, i) => (
-                      <div key={i} className="flex items-center gap-2 text-sm text-gray-600">
-                        <span className="font-medium">{String.fromCharCode(65 + i)}.</span>
-                        {option}
-                      </div>
+      {loading ? (
+        <div className="text-gray-500">加载中...</div>
+      ) : questions.length === 0 ? (
+        <div className="bg-white rounded-lg shadow p-10 text-center text-gray-400">暂无题目</div>
+      ) : (
+        <div className="space-y-3">
+          {questions.map((q, idx) => (
+            <motion.div
+              key={q.question_id}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25, delay: idx * 0.02 }}
+              className="bg-white rounded-lg shadow p-5"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex-1">
+                  <div className="flex flex-wrap items-center gap-2 mb-2">
+                    <span className="px-2 py-0.5 text-xs bg-primary-50 text-primary-700 rounded">
+                      {typeLabel[q.type] || q.type}
+                    </span>
+                    <span className={`px-2 py-0.5 text-xs rounded ${difficultyColor[q.difficulty] || 'bg-gray-100 text-gray-700'}`}>
+                      {difficultyLabel[q.difficulty] || q.difficulty}
+                    </span>
+                    {(q.knowledge_points || []).map(kp => (
+                      <span key={kp} className="px-2 py-0.5 text-xs bg-gray-100 text-gray-600 rounded flex items-center gap-1">
+                        <FiTag className="w-3 h-3" /> {kp}
+                      </span>
                     ))}
                   </div>
-                )}
-                <div className="flex items-center gap-2">
-                  {question.tags.map((tag) => (
-                    <span key={tag} className="px-2 py-1 bg-blue-50 text-blue-600 rounded text-xs">
-                      {tag}
-                    </span>
-                  ))}
+                  <p className="text-gray-900 whitespace-pre-wrap">{q.content}</p>
+                  {q.options && q.options.length > 0 && (
+                    <div className="mt-2 space-y-1 text-sm text-gray-600">
+                      {q.options.map((opt, i) => (
+                        <div key={i}>{String.fromCharCode(65 + i)}. {opt}</div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-col gap-2">
+                  <button
+                    onClick={() => toggleFavorite(q)}
+                    className={`p-2 rounded-lg border transition-colors ${
+                      favIds.has(q.question_id)
+                        ? 'bg-pink-50 border-pink-200 text-pink-600'
+                        : 'border-gray-200 text-gray-500 hover:bg-gray-50'
+                    }`}
+                    title={favIds.has(q.question_id) ? '取消收藏' : '收藏'}
+                  >
+                    <FiHeart className={`w-4 h-4 ${favIds.has(q.question_id) ? 'fill-current' : ''}`} />
+                  </button>
+                  {isTeacher && (
+                    <>
+                      <button
+                        onClick={() => openEdit(q)}
+                        className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50"
+                        title="编辑"
+                      >
+                        <FiEdit2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => deleteQuestion(q)}
+                        className="p-2 rounded-lg border border-red-200 text-red-500 hover:bg-red-50"
+                        title="删除"
+                      >
+                        <FiTrash2 className="w-4 h-4" />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
-              <div className="flex items-center gap-2 ml-4">
+            </motion.div>
+          ))}
+        </div>
+      )}
+
+      {showForm && (
+        <div className="fixed inset-0 z-50 bg-black bg-opacity-40 flex items-center justify-center p-4">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+          >
+            <form onSubmit={submitForm} className="p-6 space-y-4">
+              <h2 className="text-xl font-bold">{editing ? '编辑题目' : '添加题目'}</h2>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm text-gray-700 mb-1">题型</label>
+                  <select
+                    value={formData.type}
+                    onChange={(e) => setFormData({ ...formData, type: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  >
+                    <option value="single">单选题</option>
+                    <option value="multiple">多选题</option>
+                    <option value="judge">判断题</option>
+                    <option value="text">主观题</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm text-gray-700 mb-1">难度</label>
+                  <select
+                    value={formData.difficulty}
+                    onChange={(e) => setFormData({ ...formData, difficulty: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  >
+                    <option value="easy">简单</option>
+                    <option value="medium">中等</option>
+                    <option value="hard">困难</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm text-gray-700 mb-1">题目内容</label>
+                <textarea
+                  value={formData.content}
+                  onChange={(e) => setFormData({ ...formData, content: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  rows={3}
+                  required
+                />
+              </div>
+
+              {['single', 'multiple', 'judge'].includes(formData.type) && (
+                <div>
+                  <label className="block text-sm text-gray-700 mb-1">选项</label>
+                  {formData.options.map((opt, i) => (
+                    <input
+                      key={i}
+                      value={opt}
+                      onChange={(e) => {
+                        const arr = [...formData.options]
+                        arr[i] = e.target.value
+                        setFormData({ ...formData, options: arr })
+                      }}
+                      placeholder={`选项 ${String.fromCharCode(65 + i)}`}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg mb-2"
+                    />
+                  ))}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-sm text-gray-700 mb-1">答案</label>
+                <input
+                  value={formData.answer}
+                  onChange={(e) => setFormData({ ...formData, answer: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  placeholder="单选如：A；多选如：A,B"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm text-gray-700 mb-1">解析</label>
+                <textarea
+                  value={formData.analysis}
+                  onChange={(e) => setFormData({ ...formData, analysis: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  rows={2}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm text-gray-700 mb-1">知识点（逗号分隔）</label>
+                  <input
+                    value={formData.knowledge_points}
+                    onChange={(e) => setFormData({ ...formData, knowledge_points: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm text-gray-700 mb-1">标签（逗号分隔）</label>
+                  <input
+                    value={formData.tags}
+                    onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm text-gray-700 mb-1">科目</label>
+                <input
+                  value={formData.subject}
+                  onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
                 <button
-                  onClick={() => toggleFavorite(question.id)}
-                  className={`p-2 rounded-lg transition-colors ${
-                    favorites.has(question.id)
-                      ? 'text-pink-500 bg-pink-50'
-                      : 'text-gray-400 hover:text-pink-500 hover:bg-pink-50'
-                  }`}
+                  type="button"
+                  onClick={() => setShowForm(false)}
+                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
                 >
-                  <FiHeart className={`w-5 h-5 ${favorites.has(question.id) ? 'fill-current' : ''}`} />
+                  取消
                 </button>
-                <button className="p-2 text-gray-400 hover:text-blue-500 hover:bg-blue-50 rounded-lg transition-colors">
-                  <FiEdit2 className="w-5 h-5" />
-                </button>
-                <button className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
-                  <FiTrash2 className="w-5 h-5" />
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
+                >
+                  保存
                 </button>
               </div>
-            </div>
+            </form>
           </motion.div>
-        ))}
-      </div>
-
-      {filteredQuestions.length === 0 && (
-        <div className="text-center py-12">
-          <p className="text-gray-500">没有找到匹配的题目</p>
         </div>
       )}
     </div>

@@ -1,21 +1,35 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
 
 from ..database import get_db
 from ..models import StudyPlan, User
-from ..schemas import PlanCreate, PlanResponse
+from ..schemas import PlanCreate, PlanResponse, PlanUpdate
 from ..auth import get_current_user
 
 router = APIRouter(prefix="/plans", tags=["学习计划"])
+
+
+def _compute_progress(tasks) -> int:
+    if not tasks:
+        return 0
+    total = len(tasks)
+    done = sum(1 for t in tasks if t.get("completed"))
+    return int(done * 100 / total) if total else 0
+
 
 @router.get("", response_model=List[PlanResponse])
 async def get_plans(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    plans = db.query(StudyPlan).filter(StudyPlan.user_id == current_user.user_id).all()
+    plans = db.query(StudyPlan).filter(
+        StudyPlan.user_id == current_user.user_id
+    ).order_by(StudyPlan.created_at.desc()).all()
+    for p in plans:
+        p.progress = _compute_progress(p.tasks)
     return plans
+
 
 @router.post("", response_model=PlanResponse)
 async def create_plan(
@@ -26,13 +40,18 @@ async def create_plan(
     plan = StudyPlan(
         user_id=current_user.user_id,
         title=plan_data.title,
-        tasks=plan_data.tasks,
-        schedule=plan_data.schedule
+        description=plan_data.description,
+        tasks=plan_data.tasks or [],
+        schedule=plan_data.schedule,
+        start_date=plan_data.start_date,
+        end_date=plan_data.end_date,
+        progress=_compute_progress(plan_data.tasks)
     )
     db.add(plan)
     db.commit()
     db.refresh(plan)
     return plan
+
 
 @router.get("/{plan_id}", response_model=PlanResponse)
 async def get_plan(
@@ -46,12 +65,14 @@ async def get_plan(
     ).first()
     if not plan:
         raise HTTPException(status_code=404, detail="计划不存在")
+    plan.progress = _compute_progress(plan.tasks)
     return plan
+
 
 @router.put("/{plan_id}", response_model=PlanResponse)
 async def update_plan(
     plan_id: str,
-    plan_data: PlanCreate,
+    plan_data: PlanUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -62,12 +83,14 @@ async def update_plan(
     if not plan:
         raise HTTPException(status_code=404, detail="计划不存在")
 
-    plan.title = plan_data.title
-    plan.tasks = plan_data.tasks
-    plan.schedule = plan_data.schedule
+    data = plan_data.dict(exclude_unset=True)
+    for k, v in data.items():
+        setattr(plan, k, v)
+    plan.progress = _compute_progress(plan.tasks)
     db.commit()
     db.refresh(plan)
     return plan
+
 
 @router.delete("/{plan_id}")
 async def delete_plan(

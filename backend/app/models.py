@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer, Text, DateTime, Enum, JSON, ForeignKey, Boolean
+from sqlalchemy import Column, String, Integer, Text, DateTime, Enum, JSON, ForeignKey, Boolean, Float
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import uuid
@@ -18,6 +18,8 @@ class User(Base):
     role = Column(Enum('student', 'teacher', 'admin', 'developer'), default='student')
     class_name = Column(String(100))
     grade = Column(String(50))
+    avatar = Column(String(500))
+    bio = Column(Text)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -39,6 +41,10 @@ class Question(Base):
     knowledge_points = Column(JSON)
     tags = Column(JSON)
     difficulty = Column(Enum('easy', 'medium', 'hard'), default='medium')
+    subject = Column(String(100))
+    view_count = Column(Integer, default=0)
+    correct_count = Column(Integer, default=0)
+    total_attempts = Column(Integer, default=0)
     created_by = Column(String(36), ForeignKey('users.user_id'))
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -85,8 +91,8 @@ class Exam(Base):
     description = Column(Text)
     duration = Column(Integer)  # 分钟
     total_score = Column(Integer)
-    question_ids = Column(JSON)  # 题目ID列表
-    question_scores = Column(JSON)  # 题目分值
+    question_ids = Column(JSON)
+    question_scores = Column(JSON)
     status = Column(Enum('draft', 'published', 'archived'), default='draft')
     start_time = Column(DateTime)
     end_time = Column(DateTime)
@@ -100,7 +106,10 @@ class ExamRecord(Base):
     exam_id = Column(String(36), ForeignKey('exams.exam_id'), nullable=False, index=True)
     user_id = Column(String(36), ForeignKey('users.user_id'), nullable=False, index=True)
     answers = Column(JSON)
-    score = Column(Integer)
+    correctness = Column(JSON)  # 每题对错列表 {qid: bool}
+    score = Column(Integer, default=0)
+    duration = Column(Integer)  # 实际用时（秒）
+    grade_comment = Column(Text)
     start_time = Column(DateTime)
     end_time = Column(DateTime)
     status = Column(Enum('in_progress', 'submitted', 'graded'), default='in_progress')
@@ -112,9 +121,14 @@ class StudyPlan(Base):
     plan_id = Column(String(36), primary_key=True, default=generate_uuid)
     user_id = Column(String(36), ForeignKey('users.user_id'), nullable=False, index=True)
     title = Column(String(255), nullable=False)
+    description = Column(Text)
     tasks = Column(JSON)
-    schedule = Column(Enum('daily', 'weekly'), default='daily')
+    schedule = Column(Enum('daily', 'weekly', 'monthly'), default='daily')
+    progress = Column(Integer, default=0)
+    start_date = Column(DateTime)
+    end_date = Column(DateTime)
     created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 class Comment(Base):
     __tablename__ = "comments"
@@ -125,6 +139,7 @@ class Comment(Base):
     user_id = Column(String(36), ForeignKey('users.user_id'), nullable=False)
     teacher_id = Column(String(36), ForeignKey('users.user_id'))
     content = Column(Text, nullable=False)
+    type = Column(String(50), default='general')
     created_at = Column(DateTime, default=datetime.utcnow)
 
 class DevLog(Base):
@@ -132,7 +147,7 @@ class DevLog(Base):
 
     log_id = Column(String(36), primary_key=True, default=generate_uuid)
     user_id = Column(String(36), ForeignKey('users.user_id'), nullable=False)
-    module = Column(Enum('question', 'exam', 'favorite', 'wrong_question', 'plan', 'social', 'comment', 'analysis'))
+    module = Column(String(50))  # 用字符串以扩展支持
     commit_id = Column(String(40))
     files = Column(JSON)
     description = Column(Text)
@@ -159,3 +174,25 @@ class AIConversation(Base):
     context = Column(JSON)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+class Discussion(Base):
+    __tablename__ = "discussions"
+
+    discussion_id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id = Column(String(36), ForeignKey('users.user_id'), nullable=False, index=True)
+    title = Column(String(255), nullable=False)
+    content = Column(Text, nullable=False)
+    tags = Column(JSON)
+    likes = Column(Integer, default=0)
+    replies = Column(Integer, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class Share(Base):
+    __tablename__ = "shares"
+
+    share_id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id = Column(String(36), ForeignKey('users.user_id'), nullable=False)
+    type = Column(String(50))  # question / exam / note
+    target_id = Column(String(36))
+    share_link = Column(String(500))
+    created_at = Column(DateTime, default=datetime.utcnow)

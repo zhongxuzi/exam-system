@@ -9,19 +9,19 @@ import {
   FiMap, FiShare2, FiCode
 } from 'react-icons/fi'
 
-const navItems = [
-  { path: '/', icon: FiHome, label: '仪表盘' },
-  { path: '/questions', icon: FiBook, label: '题库' },
-  { path: '/exams', icon: FiFileText, label: '考试' },
-  { path: '/favorites', icon: FiHeart, label: '收藏' },
-  { path: '/wrong-questions', icon: FiXCircle, label: '错题本' },
-  { path: '/study-plan', icon: FiCalendar, label: '学习计划' },
-  { path: '/ai-assistant', icon: FiMessageSquare, label: 'AI 助手' },
-  { path: '/analytics', icon: FiBarChart2, label: '学习分析' },
-  { path: '/knowledge-points', icon: FiMap, label: '知识点' },
-  { path: '/comments', icon: FiMessageCircle, label: '教师批注' },
-  { path: '/social', icon: FiShare2, label: '学习社区' },
-  { path: '/dev-logs', icon: FiCode, label: '开发记录' },
+const allNavItems = [
+  { path: '/', icon: FiHome, label: '仪表盘', roles: ['*'] },
+  { path: '/questions', icon: FiBook, label: '题库', roles: ['*'] },
+  { path: '/exams', icon: FiFileText, label: '考试', roles: ['*'] },
+  { path: '/favorites', icon: FiHeart, label: '收藏', roles: ['*'] },
+  { path: '/wrong-questions', icon: FiXCircle, label: '错题本', roles: ['*'] },
+  { path: '/study-plan', icon: FiCalendar, label: '学习计划', roles: ['*'] },
+  { path: '/ai-assistant', icon: FiMessageSquare, label: 'AI 助手', roles: ['*'] },
+  { path: '/analytics', icon: FiBarChart2, label: '学习分析', roles: ['*'] },
+  { path: '/knowledge-points', icon: FiMap, label: '知识点', roles: ['*'] },
+  { path: '/comments', icon: FiMessageCircle, label: '教师批注', roles: ['*'] },
+  { path: '/social', icon: FiShare2, label: '学习社区', roles: ['*'] },
+  { path: '/dev-logs', icon: FiCode, label: '开发记录', roles: ['*'] },
 ]
 
 export default function Layout() {
@@ -35,9 +35,12 @@ export default function Layout() {
     navigate('/login')
   }
 
+  const navItems = allNavItems.filter(
+    (i) => i.roles.includes('*') || (user?.role && i.roles.includes(user.role))
+  )
+
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* 移动端侧边栏遮罩 */}
       <AnimatePresence>
         {sidebarOpen && (
           <motion.div
@@ -50,9 +53,8 @@ export default function Layout() {
         )}
       </AnimatePresence>
 
-      {/* 侧边栏 */}
-      <aside className={`fixed top-0 left-0 z-50 h-full w-64 bg-white border-r border-gray-200 transform transition-transform duration-300 lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="flex items-center justify-between h-16 px-6 border-b border-gray-200">
+      <aside className={`fixed top-0 left-0 z-50 h-full w-64 bg-white border-r border-gray-200 transform transition-transform duration-300 lg:translate-x-0 flex flex-col ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <div className="flex items-center justify-between h-16 px-6 border-b border-gray-200 flex-shrink-0">
           <h1 className="text-xl font-bold text-primary-600">考试题库</h1>
           <button
             onClick={() => setSidebarOpen(false)}
@@ -62,7 +64,7 @@ export default function Layout() {
           </button>
         </div>
 
-        <nav className="p-4 space-y-1">
+        <nav className="p-4 space-y-1 overflow-y-auto flex-1">
           {navItems.map((item) => (
             <NavLink
               key={item.path}
@@ -77,16 +79,20 @@ export default function Layout() {
               }
               onClick={() => setSidebarOpen(false)}
             >
-              <item.icon className="w-5 h-5" />
+              <item.icon className="w-5 h-5 flex-shrink-0" />
               <span>{item.label}</span>
             </NavLink>
           ))}
         </nav>
+
+        {user && (
+          <div className="p-4 border-t border-gray-200 text-xs text-gray-500 flex-shrink-0">
+            当前角色：<span className="text-primary-600 font-medium">{user.role === 'admin' ? '管理员' : user.role === 'teacher' ? '教师' : user.role === 'developer' ? '开发者' : '学生'}</span>
+          </div>
+        )}
       </aside>
 
-      {/* 主内容区 */}
       <div className="lg:ml-64">
-        {/* 顶部导航栏 */}
         <header className="sticky top-0 z-30 h-16 bg-white border-b border-gray-200">
           <div className="flex items-center justify-between h-full px-6">
             <button
@@ -98,7 +104,6 @@ export default function Layout() {
 
             <div className="flex-1" />
 
-            {/* 用户菜单 */}
             <div className="relative">
               <button
                 onClick={() => setUserMenuOpen(!userMenuOpen)}
@@ -145,7 +150,6 @@ export default function Layout() {
           </div>
         </header>
 
-        {/* 页面内容 */}
         <main className="p-6">
           <Outlet />
         </main>

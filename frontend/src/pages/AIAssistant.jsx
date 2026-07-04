@@ -1,151 +1,185 @@
-import { useState, useRef, useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { FiSend, FiCpu, FiUser, FiLoader } from 'react-icons/fi'
-
-const mockResponses = {
-  '什么是闭包': '闭包（Closure）是 JavaScript 中的一个重要概念。简单来说，闭包是指一个函数能够记住并访问它的词法作用域，即使这个函数在其词法作用域之外执行。\n\n举个例子：\n```javascript\nfunction outer() {\n  let count = 0;\n  return function inner() {\n    count++;\n    return count;\n  };\n}\n\nconst counter = outer();\nconsole.log(counter()); // 1\nconsole.log(counter()); // 2\n```\n\n在这个例子中，`inner` 函数就是一个闭包，它能够访问 `outer` 函数中的 `count` 变量，即使 `outer` 函数已经执行完毕。',
-  '如何学好编程': '学好编程需要以下几点：\n\n1. **多动手实践**：编程是一门实践性很强的技能，光看书是不够的，要多写代码。\n\n2. **理解基础概念**：数据结构、算法、设计模式等基础知识很重要。\n\n3. **做项目**：通过实际项目来巩固所学知识。\n\n4. **阅读优秀代码**：学习别人的代码可以提高自己的编程水平。\n\n5. **持续学习**：技术更新很快，要保持学习的习惯。\n\n6. **解决问题**：遇到问题时，学会搜索、调试和解决问题。',
-  'default': '这是一个很好的问题！让我来为你解答。\n\n作为 AI 学习助手，我可以帮你：\n1. 解答学习问题\n2. 解释概念和原理\n3. 提供学习建议\n4. 推荐学习资源\n\n请问你还有其他问题吗？'
-}
+import { FiSend, FiPlus, FiMessageSquare, FiUser, FiCpu } from 'react-icons/fi'
+import api from '../services/api'
+import toast from 'react-hot-toast'
 
 export default function AIAssistant() {
-  const [messages, setMessages] = useState([
-    {
-      id: 1,
-      role: 'assistant',
-      content: '你好！我是 AI 学习助手，有什么学习上的问题可以问我。',
-      timestamp: new Date().toLocaleTimeString()
-    }
-  ])
+  const [conversations, setConversations] = useState([])
+  const [currentId, setCurrentId] = useState(null)
+  const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
-  const [isLoading, setIsLoading] = useState(false)
-  const messagesEndRef = useRef(null)
+  const [sending, setSending] = useState(false)
+  const [loadingConvs, setLoadingConvs] = useState(false)
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }
+  const scrollRef = useRef(null)
+
+  useEffect(() => {
+    loadConversations()
+  }, [])
 
   useEffect(() => {
     scrollToBottom()
-  }, [messages])
+  }, [messages, sending])
 
-  const handleSend = async () => {
-    if (!input.trim() || isLoading) return
-
-    const userMessage = {
-      id: Date.now(),
-      role: 'user',
-      content: input,
-      timestamp: new Date().toLocaleTimeString()
+  const scrollToBottom = () => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight
     }
-
-    setMessages(prev => [...prev, userMessage])
-    setInput('')
-    setIsLoading(true)
-
-    // 模拟 AI 响应
-    setTimeout(() => {
-      let response = mockResponses.default
-      if (input.includes('闭包')) {
-        response = mockResponses['什么是闭包']
-      } else if (input.includes('学好编程') || input.includes('如何学习')) {
-        response = mockResponses['如何学好编程']
-      }
-
-      const assistantMessage = {
-        id: Date.now() + 1,
-        role: 'assistant',
-        content: response,
-        timestamp: new Date().toLocaleTimeString()
-      }
-
-      setMessages(prev => [...prev, assistantMessage])
-      setIsLoading(false)
-    }, 1500)
   }
 
-  const handleKeyPress = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      handleSend()
+  const loadConversations = async () => {
+    setLoadingConvs(true)
+    try {
+      const res = await api.get('/ai/conversations')
+      setConversations(Array.isArray(res.data) ? res.data : [])
+    } catch (e) {} finally {
+      setLoadingConvs(false)
+    }
+  }
+
+  const loadConversation = async (cid) => {
+    setCurrentId(cid)
+    try {
+      const res = await api.get(`/ai/conversations/${cid}`)
+      const msgs = res.data?.messages || []
+      setMessages(msgs)
+    } catch (e) {}
+  }
+
+  const newConversation = () => {
+    setCurrentId(null)
+    setMessages([])
+    setInput('')
+  }
+
+  const send = async (e) => {
+    e?.preventDefault()
+    const text = input.trim()
+    if (!text || sending) return
+    setSending(true)
+    const userMsg = { role: 'user', content: text, created_at: new Date().toISOString() }
+    setMessages(prev => [...prev, userMsg])
+    setInput('')
+    try {
+      const res = await api.post('/ai/chat', {
+        message: text,
+        conversation_id: currentId || undefined
+      })
+      const { conversation_id, reply, created_at } = res.data
+      setMessages(prev => [...prev, { role: 'assistant', content: reply, created_at }])
+      if (!currentId && conversation_id) {
+        setCurrentId(conversation_id)
+        loadConversations()
+      }
+    } catch (e) {
+      // 移除刚加的用户消息（可选保留）
+    } finally {
+      setSending(false)
     }
   }
 
   return (
-    <div className="max-w-4xl mx-auto h-[calc(100vh-200px)] flex flex-col">
-      <h1 className="text-2xl font-bold text-gray-900 mb-4">AI 学习助手</h1>
+    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 h-[calc(100vh-8rem)]">
+      <aside className="bg-white rounded-lg shadow p-3 md:col-span-1 flex flex-col overflow-hidden">
+        <button
+          onClick={newConversation}
+          className="flex items-center justify-center gap-2 w-full py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 mb-3"
+        >
+          <FiPlus className="w-4 h-4" /> 新对话
+        </button>
+        <div className="text-xs text-gray-500 mb-2">历史对话</div>
+        <div className="flex-1 overflow-y-auto space-y-1">
+          {loadingConvs ? (
+            <p className="text-sm text-gray-400">加载中...</p>
+          ) : conversations.length === 0 ? (
+            <p className="text-sm text-gray-400">暂无对话</p>
+          ) : (
+            conversations.map(c => (
+              <button
+                key={c.conversation_id}
+                onClick={() => loadConversation(c.conversation_id)}
+                className={`flex items-start gap-2 w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${
+                  currentId === c.conversation_id
+                    ? 'bg-primary-50 text-primary-700'
+                    : 'text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                <FiMessageSquare className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                <span className="line-clamp-2 break-all">{c.title || '未命名对话'}</span>
+              </button>
+            ))
+          )}
+        </div>
+      </aside>
 
-      {/* 消息区域 */}
-      <div className="flex-1 bg-white rounded-xl shadow-sm overflow-hidden flex flex-col">
-        <div className="flex-1 overflow-y-auto p-6 space-y-4">
-          {messages.map((message) => (
+      <section className="bg-white rounded-lg shadow md:col-span-3 flex flex-col overflow-hidden">
+        <div className="border-b border-gray-100 p-4">
+          <h2 className="font-semibold text-gray-900">AI 助手</h2>
+        </div>
+
+        <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4">
+          {messages.length === 0 && !sending && (
+            <div className="text-center text-gray-400 py-16">
+              <FiCpu className="w-12 h-12 mx-auto mb-2" />
+              <p>开始与 AI 对话吧！</p>
+            </div>
+          )}
+          {messages.map((m, i) => (
             <motion.div
-              key={message.id}
-              initial={{ opacity: 0, y: 10 }}
+              key={i}
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              className={`flex gap-3 ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+              className={`flex gap-2 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
-              {message.role === 'assistant' && (
-                <div className="w-8 h-8 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
+              {m.role === 'assistant' && (
+                <div className="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center flex-shrink-0">
                   <FiCpu className="w-4 h-4 text-primary-600" />
                 </div>
               )}
-              <div className={`max-w-[70%] ${message.role === 'user' ? 'order-1' : ''}`}>
-                <div className={`px-4 py-3 rounded-2xl ${
-                  message.role === 'user'
-                    ? 'bg-primary-600 text-white'
-                    : 'bg-gray-100 text-gray-900'
-                }`}>
-                  <div className="whitespace-pre-wrap">{message.content}</div>
-                </div>
-                <div className={`text-xs text-gray-500 mt-1 ${message.role === 'user' ? 'text-right' : ''}`}>
-                  {message.timestamp}
-                </div>
+              <div className={`max-w-[75%] px-4 py-2 rounded-2xl whitespace-pre-wrap ${
+                m.role === 'user'
+                  ? 'bg-primary-600 text-white rounded-br-sm'
+                  : 'bg-gray-100 text-gray-900 rounded-bl-sm'
+              }`}>
+                {m.content}
               </div>
-              {message.role === 'user' && (
-                <div className="w-8 h-8 bg-primary-600 rounded-full flex items-center justify-center flex-shrink-0 order-2">
-                  <FiUser className="w-4 h-4 text-white" />
+              {m.role === 'user' && (
+                <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center flex-shrink-0">
+                  <FiUser className="w-4 h-4 text-gray-600" />
                 </div>
               )}
             </motion.div>
           ))}
-          {isLoading && (
-            <div className="flex gap-3">
-              <div className="w-8 h-8 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
+          {sending && (
+            <div className="flex gap-2 justify-start">
+              <div className="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center">
                 <FiCpu className="w-4 h-4 text-primary-600" />
               </div>
-              <div className="bg-gray-100 px-4 py-3 rounded-2xl">
-                <div className="flex items-center gap-2">
-                  <FiLoader className="w-4 h-4 animate-spin text-gray-500" />
-                  <span className="text-gray-500">思考中...</span>
-                </div>
+              <div className="px-4 py-2 rounded-2xl bg-gray-100 text-gray-500">
+                AI 思考中...
               </div>
             </div>
           )}
-          <div ref={messagesEndRef} />
         </div>
 
-        {/* 输入区域 */}
-        <div className="border-t border-gray-200 p-4">
-          <div className="flex gap-2">
-            <textarea
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyPress={handleKeyPress}
-              placeholder="输入你的问题..."
-              rows={1}
-              className="flex-1 px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none resize-none"
-            />
-            <button
-              onClick={handleSend}
-              disabled={!input.trim() || isLoading}
-              className="px-6 py-3 bg-primary-600 text-white rounded-xl hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <FiSend className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-      </div>
+        <form onSubmit={send} className="border-t border-gray-100 p-3 flex gap-2">
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="输入你的问题..."
+            disabled={sending}
+            className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none disabled:bg-gray-50"
+          />
+          <button
+            type="submit"
+            disabled={sending || !input.trim()}
+            className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 flex items-center gap-1"
+          >
+            <FiSend className="w-4 h-4" /> 发送
+          </button>
+        </form>
+      </section>
     </div>
   )
 }

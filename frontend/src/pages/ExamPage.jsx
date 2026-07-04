@@ -1,379 +1,305 @@
-import { useState, useEffect, useCallback } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
-import { FiClock, FiChevronLeft, FiChevronRight, FiFlag, FiCheck } from 'react-icons/fi'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { motion } from 'framer-motion'
+import { FiClock, FiCheckCircle, FiXCircle, FiAward, FiArrowLeft } from 'react-icons/fi'
+import api from '../services/api'
 import toast from 'react-hot-toast'
 
-const mockExam = {
-  id: 1,
-  title: '数学期中考试',
-  duration: 120,
-  questions: [
-    {
-      id: 1,
-      type: 'single_choice',
-      content: '函数 f(x) = x² 的导数是？',
-      options: ['x', '2x', 'x²', '2x²'],
-      answer: 'B',
-      score: 5
-    },
-    {
-      id: 2,
-      type: 'single_choice',
-      content: '∫ 2x dx 等于？',
-      options: ['x²', 'x² + C', '2x²', '2x² + C'],
-      answer: 'B',
-      score: 5
-    },
-    {
-      id: 3,
-      type: 'multiple_choice',
-      content: '下列哪些是偶函数？',
-      options: ['f(x) = x²', 'f(x) = x³', 'f(x) = cos(x)', 'f(x) = sin(x)'],
-      answer: 'A,C',
-      score: 10
-    },
-    {
-      id: 4,
-      type: 'text',
-      content: '请解释拉格朗日中值定理的含义。',
-      answer: '如果函数f(x)在闭区间[a,b]上连续，在开区间(a,b)上可导，那么在(a,b)内至少存在一点ξ，使得f\'(ξ) = (f(b)-f(a))/(b-a)',
-      score: 15
-    },
-    {
-      id: 5,
-      type: 'single_choice',
-      content: 'lim(x→0) sin(x)/x 等于？',
-      options: ['0', '1', '∞', '不存在'],
-      answer: 'B',
-      score: 5
-    },
-  ]
+const typeLabel = {
+  single: '单选题',
+  multiple: '多选题',
+  judge: '判断题',
+  text: '主观题'
 }
 
 export default function ExamPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const [exam] = useState(mockExam)
-  const [currentIndex, setCurrentIndex] = useState(0)
+
+  const [exam, setExam] = useState(null)
+  const [questions, setQuestions] = useState([])
   const [answers, setAnswers] = useState({})
-  const [flagged, setFlagged] = useState(new Set())
-  const [timeLeft, setTimeLeft] = useState(exam.duration * 60)
-  const [isSubmitted, setIsSubmitted] = useState(false)
-  const [showConfirm, setShowConfirm] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
+  const [result, setResult] = useState(null)
+  const [remaining, setRemaining] = useState(0)
 
-  const currentQuestion = exam.questions[currentIndex]
+  const timerRef = useRef(null)
+  const startTimeRef = useRef(null)
+  const submittedRef = useRef(false)
 
-  // 倒计时
   useEffect(() => {
-    if (timeLeft <= 0) {
-      handleSubmit()
-      return
+    load()
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id])
 
-    const timer = setInterval(() => {
-      setTimeLeft(prev => prev - 1)
-    }, 1000)
+  const load = async () => {
+    setLoading(true)
+    try {
+      const [examRes, qRes] = await Promise.all([
+        api.get(`/exams/${id}`),
+        api.get(`/exams/${id}/questions`)
+      ])
+      setExam(examRes.data)
+      setQuestions(Array.isArray(qRes.data) ? qRes.data : [])
+      const durationSec = (examRes.data?.duration || 0) * 60
+      setRemaining(durationSec)
+      startTimeRef.current = Date.now()
 
-    return () => clearInterval(timer)
-  }, [timeLeft])
-
-  const formatTime = (seconds) => {
-    const hours = Math.floor(seconds / 3600)
-    const minutes = Math.floor((seconds % 3600) / 60)
-    const secs = seconds % 60
-    return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+      if (timerRef.current) clearInterval(timerRef.current)
+      timerRef.current = setInterval(() => {
+        setRemaining(prev => {
+          if (prev <= 1) {
+            clearInterval(timerRef.current)
+            if (!submittedRef.current) {
+              handleSubmit(true)
+            }
+            return 0
+          }
+          return prev - 1
+        })
+      }, 1000)
+    } catch (e) {} finally {
+      setLoading(false)
+    }
   }
 
-  const handleAnswer = (questionId, answer) => {
-    setAnswers(prev => ({ ...prev, [questionId]: answer }))
+  const setSingle = (qid, val) => {
+    setAnswers(prev => ({ ...prev, [qid]: val }))
   }
 
-  const handleMultipleChoice = (questionId, option) => {
+  const toggleMulti = (qid, val) => {
     setAnswers(prev => {
-      const current = prev[questionId] ? prev[questionId].split(',') : []
-      const newAnswers = current.includes(option)
-        ? current.filter(a => a !== option)
-        : [...current, option]
-      return { ...prev, [questionId]: newAnswers.sort().join(',') }
+      const cur = prev[qid] ? prev[qid].split(',').filter(Boolean) : []
+      const idx = cur.indexOf(val)
+      if (idx >= 0) cur.splice(idx, 1)
+      else cur.push(val)
+      cur.sort()
+      return { ...prev, [qid]: cur.join(',') }
     })
   }
 
-  const toggleFlag = (questionId) => {
-    setFlagged(prev => {
-      const newFlagged = new Set(prev)
-      if (newFlagged.has(questionId)) {
-        newFlagged.delete(questionId)
-      } else {
-        newFlagged.add(questionId)
-      }
-      return newFlagged
-    })
+  const setText = (qid, val) => {
+    setAnswers(prev => ({ ...prev, [qid]: val }))
   }
 
-  const handleSubmit = useCallback(() => {
-    setIsSubmitted(true)
-    setShowConfirm(false)
+  const formatTime = (s) => {
+    const m = Math.floor(s / 60)
+    const ss = s % 60
+    return `${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}`
+  }
 
-    // 计算得分
-    let score = 0
-    exam.questions.forEach(q => {
-      if (answers[q.id] === q.answer) {
-        score += q.score
-      }
-    })
+  const handleSubmit = async (auto = false) => {
+    if (submittedRef.current) return
+    if (!auto && !window.confirm('确定要交卷吗？')) return
+    submittedRef.current = true
+    setSubmitting(true)
+    const duration = Math.max(0, Math.floor((Date.now() - (startTimeRef.current || Date.now())) / 1000))
+    try {
+      const res = await api.post(`/exams/${id}/submit`, {
+        answers,
+        duration
+      })
+      setResult(res.data)
+      if (timerRef.current) clearInterval(timerRef.current)
+      if (auto) toast('时间到，已自动交卷', { icon: '⏰' })
+      else toast.success('交卷成功')
+    } catch (e) {
+      submittedRef.current = false
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
-    toast.success(`考试完成！得分：${score}分`)
-  }, [exam.questions, answers])
+  if (loading) {
+    return <div className="text-gray-500">加载中...</div>
+  }
 
-  if (isSubmitted) {
-    return (
-      <div className="max-w-2xl mx-auto text-center py-12">
-        <motion.div
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          className="w-24 h-24 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6"
-        >
-          <FiCheck className="w-12 h-12 text-green-600" />
-        </motion.div>
-        <h1 className="text-3xl font-bold text-gray-900 mb-4">考试已提交</h1>
-        <p className="text-gray-600 mb-8">您的答案已成功提交，请等待批改结果。</p>
-        <button
-          onClick={() => navigate('/exams')}
-          className="px-6 py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
-        >
-          返回考试列表
-        </button>
-      </div>
-    )
+  if (!exam) {
+    return <div className="text-gray-400">考试不存在</div>
   }
 
   return (
-    <div className="max-w-4xl mx-auto">
-      {/* 顶部栏 */}
-      <div className="bg-white rounded-xl p-4 mb-4 flex items-center justify-between sticky top-20 z-10">
-        <h1 className="text-lg font-semibold text-gray-900">{exam.title}</h1>
-        <div className="flex items-center gap-4">
-          <div className={`flex items-center gap-2 px-4 py-2 rounded-lg ${
-            timeLeft < 300 ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-700'
-          }`}>
-            <FiClock className="w-4 h-4" />
-            <span className="font-mono">{formatTime(timeLeft)}</span>
-          </div>
-          <button
-            onClick={() => setShowConfirm(true)}
-            className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
-          >
-            交卷
-          </button>
+    <div className="space-y-4 pb-24">
+      <div className="sticky top-16 z-20 bg-white rounded-lg shadow p-4 flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-bold text-gray-900">{exam.title}</h1>
+          <p className="text-sm text-gray-500">
+            共 {questions.length} 题 · 总分 {exam.total_score}
+          </p>
+        </div>
+        <div className="flex items-center gap-2 text-lg font-mono">
+          <FiClock className={`w-5 h-5 ${remaining < 60 ? 'text-red-500' : 'text-primary-600'}`} />
+          <span className={remaining < 60 ? 'text-red-500' : 'text-gray-900'}>
+            {formatTime(remaining)}
+          </span>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-        {/* 题目区域 */}
-        <div className="lg:col-span-3">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={currentIndex}
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              className="bg-white rounded-xl p-6"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-sm text-gray-500">
-                  第 {currentIndex + 1} 题 / 共 {exam.questions.length} 题
-                </span>
-                <span className="text-sm text-gray-500">
-                  {currentQuestion.score} 分
-                </span>
-              </div>
+      {questions.length === 0 ? (
+        <div className="bg-white rounded-lg shadow p-10 text-center text-gray-400">
+          暂无题目
+        </div>
+      ) : (
+        questions.map((q, idx) => (
+          <motion.div
+            key={q.question_id}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.25 }}
+            className="bg-white rounded-lg shadow p-5"
+          >
+            <div className="flex items-start gap-2 mb-3">
+              <span className="text-primary-600 font-bold">{idx + 1}.</span>
+              <span className="px-2 py-0.5 text-xs bg-primary-50 text-primary-700 rounded">
+                {typeLabel[q.type] || q.type}
+              </span>
+              <p className="flex-1 text-gray-900 whitespace-pre-wrap">{q.content}</p>
+            </div>
 
-              <h2 className="text-lg font-medium text-gray-900 mb-6">
-                {currentQuestion.content}
-              </h2>
-
-              {/* 选项 */}
-              {currentQuestion.type === 'single_choice' && (
-                <div className="space-y-3">
-                  {currentQuestion.options.map((option, index) => (
+            {q.type === 'single' && (
+              <div className="space-y-2 ml-6">
+                {(q.options || []).map((opt, i) => {
+                  const letter = String.fromCharCode(65 + i)
+                  const selected = answers[q.question_id] === letter
+                  return (
                     <label
-                      key={index}
-                      className={`flex items-center gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all ${
-                        answers[currentQuestion.id] === String.fromCharCode(65 + index)
-                          ? 'border-primary-500 bg-primary-50'
-                          : 'border-gray-200 hover:border-gray-300'
+                      key={i}
+                      className={`flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${
+                        selected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:bg-gray-50'
                       }`}
                     >
                       <input
                         type="radio"
-                        name={`question-${currentQuestion.id}`}
-                        checked={answers[currentQuestion.id] === String.fromCharCode(65 + index)}
-                        onChange={() => handleAnswer(currentQuestion.id, String.fromCharCode(65 + index))}
-                        className="w-4 h-4 text-primary-600"
+                        name={q.question_id}
+                        checked={selected}
+                        onChange={() => setSingle(q.question_id, letter)}
+                        className="hidden"
                       />
-                      <span className="font-medium">{String.fromCharCode(65 + index)}.</span>
-                      <span>{option}</span>
+                      <span className="font-medium">{letter}.</span>
+                      <span>{opt}</span>
                     </label>
-                  ))}
-                </div>
-              )}
-
-              {currentQuestion.type === 'multiple_choice' && (
-                <div className="space-y-3">
-                  {currentQuestion.options.map((option, index) => {
-                    const letter = String.fromCharCode(65 + index)
-                    const selected = answers[currentQuestion.id]?.split(',') || []
-                    return (
-                      <label
-                        key={index}
-                        className={`flex items-center gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all ${
-                          selected.includes(letter)
-                            ? 'border-primary-500 bg-primary-50'
-                            : 'border-gray-200 hover:border-gray-300'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={selected.includes(letter)}
-                          onChange={() => handleMultipleChoice(currentQuestion.id, letter)}
-                          className="w-4 h-4 text-primary-600 rounded"
-                        />
-                        <span className="font-medium">{letter}.</span>
-                        <span>{option}</span>
-                      </label>
-                    )
-                  })}
-                </div>
-              )}
-
-              {currentQuestion.type === 'text' && (
-                <textarea
-                  value={answers[currentQuestion.id] || ''}
-                  onChange={(e) => handleAnswer(currentQuestion.id, e.target.value)}
-                  placeholder="请输入您的答案..."
-                  rows={6}
-                  className="w-full p-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none resize-none"
-                />
-              )}
-
-              {/* 导航按钮 */}
-              <div className="flex items-center justify-between mt-6">
-                <button
-                  onClick={() => setCurrentIndex(prev => Math.max(0, prev - 1))}
-                  disabled={currentIndex === 0}
-                  className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-gray-900 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <FiChevronLeft className="w-4 h-4" />
-                  上一题
-                </button>
-
-                <button
-                  onClick={() => toggleFlag(currentQuestion.id)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors ${
-                    flagged.has(currentQuestion.id)
-                      ? 'bg-yellow-100 text-yellow-700'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                  }`}
-                >
-                  <FiFlag className={`w-4 h-4 ${flagged.has(currentQuestion.id) ? 'fill-current' : ''}`} />
-                  {flagged.has(currentQuestion.id) ? '取消标记' : '标记'}
-                </button>
-
-                <button
-                  onClick={() => setCurrentIndex(prev => Math.min(exam.questions.length - 1, prev + 1))}
-                  disabled={currentIndex === exam.questions.length - 1}
-                  className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-gray-900 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  下一题
-                  <FiChevronRight className="w-4 h-4" />
-                </button>
+                  )
+                })}
               </div>
-            </motion.div>
-          </AnimatePresence>
-        </div>
+            )}
 
-        {/* 答题卡 */}
-        <div className="bg-white rounded-xl p-4 h-fit sticky top-36">
-          <h3 className="font-semibold text-gray-900 mb-4">答题卡</h3>
-          <div className="grid grid-cols-5 gap-2">
-            {exam.questions.map((q, index) => (
-              <button
-                key={q.id}
-                onClick={() => setCurrentIndex(index)}
-                className={`w-10 h-10 rounded-lg text-sm font-medium transition-all ${
-                  currentIndex === index
-                    ? 'bg-primary-600 text-white'
-                    : answers[q.id]
-                    ? 'bg-green-100 text-green-700'
-                    : flagged.has(q.id)
-                    ? 'bg-yellow-100 text-yellow-700'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-              >
-                {index + 1}
-              </button>
-            ))}
-          </div>
-          <div className="mt-4 space-y-2 text-sm text-gray-600">
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 bg-green-100 rounded" />
-              <span>已答</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 bg-yellow-100 rounded" />
-              <span>已标记</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 bg-gray-100 rounded" />
-              <span>未答</span>
-            </div>
-          </div>
-        </div>
+            {q.type === 'multiple' && (
+              <div className="space-y-2 ml-6">
+                {(q.options || []).map((opt, i) => {
+                  const letter = String.fromCharCode(65 + i)
+                  const cur = answers[q.question_id] ? answers[q.question_id].split(',') : []
+                  const selected = cur.includes(letter)
+                  return (
+                    <label
+                      key={i}
+                      className={`flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${
+                        selected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:bg-gray-50'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selected}
+                        onChange={() => toggleMulti(q.question_id, letter)}
+                        className="hidden"
+                      />
+                      <span className="font-medium">{letter}.</span>
+                      <span>{opt}</span>
+                    </label>
+                  )
+                })}
+              </div>
+            )}
+
+            {q.type === 'judge' && (
+              <div className="space-y-2 ml-6">
+                {['A', 'B'].map((letter, i) => {
+                  const label = i === 0 ? '正确' : '错误'
+                  const selected = answers[q.question_id] === letter
+                  return (
+                    <label
+                      key={letter}
+                      className={`flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${
+                        selected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:bg-gray-50'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name={q.question_id}
+                        checked={selected}
+                        onChange={() => setSingle(q.question_id, letter)}
+                        className="hidden"
+                      />
+                      <span className="font-medium">{letter}.</span>
+                      <span>{label}</span>
+                    </label>
+                  )
+                })}
+              </div>
+            )}
+
+            {q.type === 'text' && (
+              <div className="ml-6">
+                <textarea
+                  value={answers[q.question_id] || ''}
+                  onChange={(e) => setText(q.question_id, e.target.value)}
+                  rows={4}
+                  placeholder="请输入答案..."
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
+                />
+              </div>
+            )}
+          </motion.div>
+        ))
+      )}
+
+      <div className="fixed bottom-0 left-0 lg:left-64 right-0 bg-white border-t border-gray-200 p-4 flex items-center justify-between">
+        <span className="text-sm text-gray-500">
+          已答 {Object.values(answers).filter(v => v && String(v).length > 0).length} / {questions.length}
+        </span>
+        <button
+          onClick={() => handleSubmit(false)}
+          disabled={submitting}
+          className="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors disabled:opacity-50"
+        >
+          {submitting ? '提交中...' : '交卷'}
+        </button>
       </div>
 
-      {/* 确认对话框 */}
-      <AnimatePresence>
-        {showConfirm && (
+      {result && (
+        <div className="fixed inset-0 z-50 bg-black bg-opacity-50 flex items-center justify-center p-4">
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50"
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md text-center"
           >
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-white rounded-xl p-6 max-w-sm w-full mx-4"
-            >
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">确认交卷</h3>
-              <p className="text-gray-600 mb-2">
-                您已答 {Object.keys(answers).length} / {exam.questions.length} 题
-              </p>
-              {flagged.size > 0 && (
-                <p className="text-yellow-600 mb-4">
-                  还有 {flagged.size} 题已标记，请确认是否需要检查。
-                </p>
-              )}
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setShowConfirm(false)}
-                  className="flex-1 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-                >
-                  继续答题
-                </button>
-                <button
-                  onClick={handleSubmit}
-                  className="flex-1 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
-                >
-                  确认交卷
-                </button>
+            <FiAward className="w-16 h-16 mx-auto text-yellow-500 mb-3" />
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">考试完成</h2>
+            <div className="text-5xl font-bold text-primary-600 my-4">
+              {result.score} <span className="text-lg text-gray-500">/ {result.total_score}</span>
+            </div>
+            <div className="flex justify-around text-sm text-gray-600 mt-4 mb-6">
+              <div className="flex items-center gap-1">
+                <FiCheckCircle className="w-4 h-4 text-green-500" />
+                正确 {result.correct_count}
               </div>
-            </motion.div>
+              <div className="flex items-center gap-1">
+                <FiXCircle className="w-4 h-4 text-red-500" />
+                错误 {result.wrong_count}
+              </div>
+            </div>
+            <button
+              onClick={() => navigate('/exams')}
+              className="w-full py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700 flex items-center justify-center gap-2"
+            >
+              <FiArrowLeft className="w-4 h-4" /> 返回列表
+            </button>
           </motion.div>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
     </div>
   )
 }

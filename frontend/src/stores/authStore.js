@@ -9,6 +9,7 @@ export const useAuthStore = create(
       token: null,
       isAuthenticated: false,
       isLoading: false,
+      isChecking: false,
 
       login: async (email, password) => {
         set({ isLoading: true })
@@ -21,7 +22,6 @@ export const useAuthStore = create(
             isAuthenticated: true,
             isLoading: false
           })
-          api.defaults.headers.common['Authorization'] = `Bearer ${access_token}`
           return { success: true }
         } catch (error) {
           set({ isLoading: false })
@@ -33,7 +33,13 @@ export const useAuthStore = create(
         set({ isLoading: true })
         try {
           const response = await api.post('/auth/register', userData)
-          set({ isLoading: false })
+          const { access_token, user } = response.data
+          set({
+            user,
+            token: access_token,
+            isAuthenticated: true,
+            isLoading: false
+          })
           return { success: true }
         } catch (error) {
           set({ isLoading: false })
@@ -47,7 +53,6 @@ export const useAuthStore = create(
           token: null,
           isAuthenticated: false
         })
-        delete api.defaults.headers.common['Authorization']
       },
 
       updateProfile: async (userData) => {
@@ -63,22 +68,21 @@ export const useAuthStore = create(
       checkAuth: async () => {
         const token = get().token
         if (!token) {
-          set({ isAuthenticated: false })
+          set({ isAuthenticated: false, isChecking: false })
           return
         }
+        set({ isChecking: true })
         try {
-          api.defaults.headers.common['Authorization'] = `Bearer ${token}`
           const response = await api.get('/auth/me')
-          set({ user: response.data, isAuthenticated: true })
+          set({ user: response.data, isAuthenticated: true, isChecking: false })
         } catch (error) {
-          set({ user: null, token: null, isAuthenticated: false })
-          delete api.defaults.headers.common['Authorization']
+          set({ user: null, token: null, isAuthenticated: false, isChecking: false })
         }
       }
     }),
     {
       name: 'auth-storage',
-      partialize: (state) => ({ token: state.token })
+      partialize: (state) => ({ token: state.token, user: state.user })
     }
   )
 )
