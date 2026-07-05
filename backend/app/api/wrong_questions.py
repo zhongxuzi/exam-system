@@ -26,7 +26,7 @@ def _to_response(wq: WrongQuestion, question: Question = None):
     }
 
 
-@router.get("/", response_model=List[WrongQuestionResponse])
+@router.get("", response_model=List[WrongQuestionResponse])
 async def get_wrong_questions(
     tag: Optional[str] = None,
     skip: int = Query(0, ge=0),
@@ -53,7 +53,7 @@ async def get_wrong_questions(
     return result
 
 
-@router.post("")
+@router.post("/")
 async def add_wrong_question(
     payload: WrongQuestionCreate,
     db: Session = Depends(get_db),
