@@ -33,6 +33,16 @@ class RandomQuestionsRequest(BaseModel):
     knowledge_point: Optional[str] = None
 
 
+@router.get("/subjects", response_model=List[str])
+async def get_subjects(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """获取所有科目列表"""
+    question_subjects = db.query(Question.subject).filter(Question.subject.isnot(None)).distinct().all()
+    return sorted(set(s[0] for s in question_subjects if s[0]))
+
+
 @router.get("/", response_model=List[QuestionResponse])
 async def get_questions(
     tag: Optional[str] = None,

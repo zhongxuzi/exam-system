@@ -90,6 +90,7 @@ class Exam(Base):
 
     exam_id = Column(String(36), primary_key=True, default=generate_uuid)
     title = Column(String(255), nullable=False)
+    subject = Column(String(100), index=True)
     description = Column(Text)
     duration = Column(Integer)  # 分钟
     total_score = Column(Integer)

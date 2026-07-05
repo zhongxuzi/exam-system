@@ -38,6 +38,8 @@ export default function QuestionBank() {
   const [keyword, setKeyword] = useState('')
   const [type, setType] = useState('')
   const [difficulty, setDifficulty] = useState('')
+  const [subject, setSubject] = useState('')
+  const [subjects, setSubjects] = useState([])
 
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -55,11 +57,21 @@ export default function QuestionBank() {
 
   useEffect(() => {
     loadFavorites()
+    loadSubjects()
   }, [])
 
   useEffect(() => {
     loadQuestions()
-  }, [keyword, type, difficulty])
+  }, [keyword, type, difficulty, subject])
+
+  const loadSubjects = async () => {
+    try {
+      const res = await api.get('/questions/subjects')
+      setSubjects(Array.isArray(res.data) ? res.data : [])
+    } catch (e) {
+      // ignore
+    }
+  }
 
   const loadQuestions = async () => {
     setLoading(true)
@@ -68,6 +80,7 @@ export default function QuestionBank() {
       if (keyword) params.keyword = keyword
       if (type) params.type = type
       if (difficulty) params.difficulty = difficulty
+      if (subject) params.subject = subject
       const res = await api.get('/questions/', { params })
       setQuestions(Array.isArray(res.data) ? res.data : [])
     } catch (e) {
@@ -216,6 +229,16 @@ export default function QuestionBank() {
           <option value="easy">简单</option>
           <option value="medium">中等</option>
           <option value="hard">困难</option>
+        </select>
+        <select
+          value={subject}
+          onChange={(e) => setSubject(e.target.value)}
+          className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
+        >
+          <option value="">全部科目</option>
+          {subjects.map(s => (
+            <option key={s} value={s}>{s}</option>
+          ))}
         </select>
       </div>
 

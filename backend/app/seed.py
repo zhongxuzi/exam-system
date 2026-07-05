@@ -164,6 +164,7 @@ def init_seed_data(db: Session):
     exam_questions = questions[:5]
     exam = Exam(
         title="计算机基础综合测试",
+        subject="计算机基础",
         description="涵盖 Python、网络、数据库等基础知识",
         duration=60,
         total_score=100,
@@ -178,6 +179,7 @@ def init_seed_data(db: Session):
 
     exam2 = Exam(
         title="前端开发能力评估",
+        subject="编程",
         description="React、JavaScript 相关题目",
         duration=45,
         total_score=100,
@@ -194,6 +196,7 @@ def init_seed_data(db: Session):
     exam3_questions = questions[5:10]
     exam3 = Exam(
         title="模拟考试 - 综合能力测试",
+        subject="综合",
         description="综合考查编程、网络、操作系统、数学等多学科知识",
         duration=90,
         total_score=100,

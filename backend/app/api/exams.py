@@ -37,6 +37,7 @@ def _to_response(exam: Exam) -> dict:
     return {
         "exam_id": exam.exam_id,
         "title": exam.title,
+        "subject": exam.subject,
         "description": exam.description,
         "duration": exam.duration or 0,
         "total_score": exam.total_score or 0,
@@ -51,6 +52,7 @@ def _to_response(exam: Exam) -> dict:
 @router.get("/", response_model=List[ExamResponse])
 async def get_exams(
     status: Optional[str] = None,
+    subject: Optional[str] = None,
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -59,6 +61,8 @@ async def get_exams(
     query = db.query(Exam)
     if status:
         query = query.filter(Exam.status == status)
+    if subject:
+        query = query.filter(Exam.subject == subject)
     exams = query.order_by(Exam.created_at.desc()).offset(skip).limit(limit).all()
     return [_to_response(e) for e in exams]
 
@@ -80,6 +84,7 @@ async def create_exam(
 
     exam = Exam(
         title=exam_data.title,
+        subject=exam_data.subject,
         description=exam_data.description,
         duration=exam_data.duration,
         total_score=exam_data.total_score,

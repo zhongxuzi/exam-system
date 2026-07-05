@@ -25,11 +25,14 @@ export default function ExamList() {
   const isTeacher = user?.role === 'teacher' || user?.role === 'admin'
   const [exams, setExams] = useState([])
   const [loading, setLoading] = useState(true)
+  const [subject, setSubject] = useState('')
+  const [subjects, setSubjects] = useState([])
   const [showForm, setShowForm] = useState(false)
   const [allQuestions, setAllQuestions] = useState([])
   const [selectedQids, setSelectedQids] = useState([])
   const [form, setForm] = useState({
     title: '',
+    subject: '',
     description: '',
     duration: 60,
     total_score: 100,
@@ -40,12 +43,28 @@ export default function ExamList() {
 
   useEffect(() => {
     load()
+    loadSubjects()
   }, [])
+
+  useEffect(() => {
+    load()
+  }, [subject])
+
+  const loadSubjects = async () => {
+    try {
+      const res = await api.get('/questions/subjects')
+      setSubjects(Array.isArray(res.data) ? res.data : [])
+    } catch (e) {
+      // ignore
+    }
+  }
 
   const load = async () => {
     setLoading(true)
     try {
-      const res = await api.get('/exams/')
+      const params = {}
+      if (subject) params.subject = subject
+      const res = await api.get('/exams/', { params })
       setExams(Array.isArray(res.data) ? res.data : [])
     } catch (e) {} finally {
       setLoading(false)
@@ -87,8 +106,10 @@ export default function ExamList() {
       const perScore = Math.floor(form.total_score / selectedQids.length)
       const question_scores = {}
       selectedQids.forEach((qid, i) => { question_scores[qid] = i === 0 ? perScore + (form.total_score - perScore * selectedQids.length) : perScore })
+      const examSubject = form.subject === '__new__' ? (form.newSubject || '') : form.subject
       await api.post('/exams/', {
         title: form.title,
+        subject: examSubject || null,
         description: form.description,
         duration: Number(form.duration),
         total_score: Number(form.total_score),
@@ -100,6 +121,7 @@ export default function ExamList() {
       toast.success('考试创建成功')
       setShowForm(false)
       load()
+      loadSubjects()
     } catch (e) {} finally { setSubmitting(false) }
   }
 
@@ -107,14 +129,26 @@ export default function ExamList() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-900">考试列表</h1>
-        {isTeacher && (
-          <button
-            onClick={openCreate}
-            className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+        <div className="flex items-center gap-3">
+          <select
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
           >
-            <FiPlus className="w-4 h-4" /> 创建考试
-          </button>
-        )}
+            <option value="">全部科目</option>
+            {subjects.map(s => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+          {isTeacher && (
+            <button
+              onClick={openCreate}
+              className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+            >
+              <FiPlus className="w-4 h-4" /> 创建考试
+            </button>
+          )}
+        </div>
       </div>
 
       {loading ? (
@@ -132,7 +166,12 @@ export default function ExamList() {
               className="bg-white rounded-lg shadow p-5 flex flex-col"
             >
               <div className="flex items-center justify-between mb-2">
-                <h3 className="text-lg font-semibold text-gray-900 flex-1 pr-2">{exam.title}</h3>
+                <div className="flex items-center gap-2 flex-1 pr-2">
+                  <h3 className="text-lg font-semibold text-gray-900">{exam.title}</h3>
+                  {exam.subject && (
+                    <span className="px-2 py-0.5 text-xs bg-blue-100 text-blue-700 rounded">{exam.subject}</span>
+                  )}
+                </div>
                 <span className={`px-2 py-0.5 text-xs rounded ${statusColor[exam.status] || 'bg-gray-100 text-gray-600'}`}>
                   {statusLabel[exam.status] || exam.status}
                 </span>
@@ -186,6 +225,20 @@ export default function ExamList() {
                   <label className="block text-sm text-gray-700 mb-1">考试标题 *</label>
                   <input value={form.title} onChange={e => setForm({...form, title: e.target.value})} required className="w-full px-3 py-2 border border-gray-300 rounded-lg" />
                 </div>
+                <div>
+                  <label className="block text-sm text-gray-700 mb-1">科目</label>
+                  <select value={form.subject} onChange={e => setForm({...form, subject: e.target.value})} className="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                    <option value="">选择科目</option>
+                    {subjects.map(s => <option key={s} value={s}>{s}</option>)}
+                    <option value="__new__">+ 新建科目</option>
+                  </select>
+                </div>
+                {form.subject === '__new__' && (
+                  <div>
+                    <label className="block text-sm text-gray-700 mb-1">新科目名称</label>
+                    <input value={form.newSubject || ''} onChange={e => setForm({...form, newSubject: e.target.value})} className="w-full px-3 py-2 border border-gray-300 rounded-lg" placeholder="输入科目名称" />
+                  </div>
+                )}
                 <div className="col-span-2">
                   <label className="block text-sm text-gray-700 mb-1">考试描述</label>
                   <textarea value={form.description} onChange={e => setForm({...form, description: e.target.value})} rows={2} className="w-full px-3 py-2 border border-gray-300 rounded-lg" />

@@ -86,6 +86,7 @@ class QuestionResponse(BaseModel):
 # ==================== 考试 ====================
 class ExamCreate(BaseModel):
     title: str
+    subject: Optional[str] = None
     description: Optional[str] = None
     duration: int
     total_score: int
@@ -97,6 +98,7 @@ class ExamCreate(BaseModel):
 class ExamResponse(BaseModel):
     exam_id: str
     title: str
+    subject: Optional[str] = None
     description: Optional[str] = None
     duration: int
     total_score: int
