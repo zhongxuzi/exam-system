@@ -72,12 +72,12 @@ export default function Comments() {
     setSubmitting(true)
     try {
       const payload = {
-        user_id: Number(form.user_id) || form.user_id,
+        user_id: String(form.user_id),
         content: form.content.trim(),
         type: form.type
       }
-      if (form.exam_id) payload.exam_id = Number(form.exam_id) || form.exam_id
-      if (form.question_id) payload.question_id = Number(form.question_id) || form.question_id
+      if (form.exam_id) payload.exam_id = String(form.exam_id)
+      if (form.question_id) payload.question_id = String(form.question_id)
       await api.post('/comments', payload)
       toast.success('批注已发布')
       setShowForm(false)
