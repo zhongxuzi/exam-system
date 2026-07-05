@@ -23,7 +23,7 @@ export default function Dashboard() {
     try {
       const [statsRes, examsRes] = await Promise.all([
         api.get('/stats/overview'),
-        api.get('/exams', { params: { limit: 5 } })
+        api.get('/exams/', { params: { limit: 5 } })
       ])
       setStats(statsRes.data)
       setRecentExams(Array.isArray(examsRes.data) ? examsRes.data : [])

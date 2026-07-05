@@ -59,7 +59,7 @@ export default function DevLogs() {
     try {
       const params = {}
       if (moduleFilter !== 'all') params.module = moduleFilter
-      const res = await api.get('/dev-logs', { params })
+      const res = await api.get('/dev-logs/', { params })
       setLogs(Array.isArray(res.data) ? res.data : [])
     } catch (e) {
       // handled
@@ -80,7 +80,7 @@ export default function DevLogs() {
         .split(/[\n,，]/)
         .map(f => f.trim())
         .filter(Boolean)
-      await api.post('/dev-logs', {
+      await api.post('/dev-logs/', {
         module: form.module.trim(),
         commit_id: form.commit_id.trim() || undefined,
         files,

@@ -29,7 +29,7 @@ export default function StudyPlan() {
   const load = async () => {
     setLoading(true)
     try {
-      const res = await api.get('/plans')
+      const res = await api.get('/plans/')
       setPlans(Array.isArray(res.data) ? res.data : [])
     } catch (e) {} finally {
       setLoading(false)
@@ -88,7 +88,7 @@ export default function StudyPlan() {
       return
     }
     try {
-      await api.post('/plans', {
+      await api.post('/plans/', {
         title: form.title,
         description: form.description,
         tasks,

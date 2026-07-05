@@ -36,7 +36,7 @@ export default function Favorites() {
   const load = async () => {
     setLoading(true)
     try {
-      const res = await api.get('/favorites')
+      const res = await api.get('/favorites/')
       setFavorites(Array.isArray(res.data) ? res.data : [])
     } catch (e) {} finally {
       setLoading(false)

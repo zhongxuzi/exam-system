@@ -32,7 +32,7 @@ export default function KnowledgePoints() {
     setLoading(true)
     try {
       const [kpRes, mapRes] = await Promise.allSettled([
-        api.get('/knowledge-points'),
+        api.get('/knowledge-points/'),
         api.get('/knowledge-points/map')
       ])
       if (kpRes.status === 'fulfilled') setPoints(Array.isArray(kpRes.value.data) ? kpRes.value.data : [])

@@ -68,7 +68,7 @@ export default function QuestionBank() {
       if (keyword) params.keyword = keyword
       if (type) params.type = type
       if (difficulty) params.difficulty = difficulty
-      const res = await api.get('/questions', { params })
+      const res = await api.get('/questions/', { params })
       setQuestions(Array.isArray(res.data) ? res.data : [])
     } catch (e) {
       // handled
@@ -79,7 +79,7 @@ export default function QuestionBank() {
 
   const loadFavorites = async () => {
     try {
-      const res = await api.get('/favorites')
+      const res = await api.get('/favorites/')
       const ids = new Set((res.data || []).map(f => f.question_id))
       setFavIds(ids)
     } catch (e) {}
@@ -96,7 +96,7 @@ export default function QuestionBank() {
       } catch (e) {}
     } else {
       try {
-        await api.post('/favorites', { question_id: q.question_id })
+        await api.post('/favorites/', { question_id: q.question_id })
         const s = new Set(favIds)
         s.add(q.question_id)
         setFavIds(s)
@@ -155,7 +155,7 @@ export default function QuestionBank() {
         await api.put(`/questions/${editing.question_id}`, payload)
         toast.success('更新成功')
       } else {
-        await api.post('/questions', payload)
+        await api.post('/questions/', payload)
         toast.success('创建成功')
       }
       setShowForm(false)

@@ -56,7 +56,7 @@ export default function Comments() {
       const params = {}
       if (filter !== 'all') params.type = filter
       if (keyword) params.keyword = keyword
-      const res = await api.get('/comments', { params })
+      const res = await api.get('/comments/', { params })
       const data = Array.isArray(res.data) ? res.data : []
       setComments(data)
       // 标记所有未读批注为已读
@@ -87,7 +87,7 @@ export default function Comments() {
       }
       if (form.exam_id) payload.exam_id = String(form.exam_id)
       if (form.question_id) payload.question_id = String(form.question_id)
-      await api.post('/comments', payload)
+      await api.post('/comments/', payload)
       toast.success('批注已发布')
       setShowForm(false)
       setForm({ user_id: '', content: '', type: 'suggestion', exam_id: '', question_id: '' })

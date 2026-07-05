@@ -46,7 +46,7 @@ export default function WrongQuestions() {
   const load = async () => {
     setLoading(true)
     try {
-      const res = await api.get('/wrong-questions')
+      const res = await api.get('/wrong-questions/')
       const list = Array.isArray(res.data) ? res.data : []
       setItems(list)
       const drafts = {}

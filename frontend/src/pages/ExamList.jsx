@@ -45,7 +45,7 @@ export default function ExamList() {
   const load = async () => {
     setLoading(true)
     try {
-      const res = await api.get('/exams')
+      const res = await api.get('/exams/')
       setExams(Array.isArray(res.data) ? res.data : [])
     } catch (e) {} finally {
       setLoading(false)
@@ -54,7 +54,7 @@ export default function ExamList() {
 
   const loadQuestions = async () => {
     try {
-      const res = await api.get('/questions')
+      const res = await api.get('/questions/')
       setAllQuestions(Array.isArray(res.data) ? res.data : [])
     } catch (e) {}
   }
@@ -87,7 +87,7 @@ export default function ExamList() {
       const perScore = Math.floor(form.total_score / selectedQids.length)
       const question_scores = {}
       selectedQids.forEach((qid, i) => { question_scores[qid] = i === 0 ? perScore + (form.total_score - perScore * selectedQids.length) : perScore })
-      await api.post('/exams', {
+      await api.post('/exams/', {
         title: form.title,
         description: form.description,
         duration: Number(form.duration),
