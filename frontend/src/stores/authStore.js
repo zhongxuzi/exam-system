@@ -20,7 +20,8 @@ export const useAuthStore = create(
             user,
             token: access_token,
             isAuthenticated: true,
-            isLoading: false
+            isLoading: false,
+            tokenTime: Date.now()
           })
           return { success: true }
         } catch (error) {
@@ -38,7 +39,8 @@ export const useAuthStore = create(
             user,
             token: access_token,
             isAuthenticated: true,
-            isLoading: false
+            isLoading: false,
+            tokenTime: Date.now()
           })
           return { success: true }
         } catch (error) {
@@ -53,6 +55,17 @@ export const useAuthStore = create(
           token: null,
           isAuthenticated: false
         })
+      },
+
+      // 刷新 token
+      refreshToken: async () => {
+        try {
+          const response = await api.post('/auth/refresh')
+          const { access_token } = response.data
+          set({ token: access_token, tokenTime: Date.now() })
+        } catch (error) {
+          // 刷新失败，静默处理
+        }
       },
 
       updateProfile: async (userData) => {
@@ -76,13 +89,14 @@ export const useAuthStore = create(
           const response = await api.get('/auth/me')
           set({ user: response.data, isAuthenticated: true, isChecking: false })
         } catch (error) {
+          // 401 时由拦截器处理
           set({ user: null, token: null, isAuthenticated: false, isChecking: false })
         }
       }
     }),
     {
       name: 'auth-storage',
-      partialize: (state) => ({ token: state.token, user: state.user })
+      partialize: (state) => ({ token: state.token, user: state.user, tokenTime: state.tokenTime })
     }
   )
 )

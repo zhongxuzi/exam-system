@@ -72,6 +72,13 @@ async def login(login_data: UserLogin, db: Session = Depends(get_db)):
     return {"access_token": access_token, "token_type": "bearer", "user": user}
 
 
+@router.post("/refresh")
+async def refresh_token(current_user: User = Depends(get_current_user)):
+    """刷新 token"""
+    access_token = create_access_token(data={"sub": current_user.user_id})
+    return {"access_token": access_token, "token_type": "bearer"}
+
+
 @router.get("/me", response_model=UserResponse)
 async def get_me(current_user: User = Depends(get_current_user)):
     return current_user

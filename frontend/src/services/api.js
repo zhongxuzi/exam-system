@@ -48,6 +48,7 @@ api.interceptors.response.use(
         }
       } catch (e) { /* ignore */ }
       if (hasToken) {
+        // Token 过期，清除并跳转登录
         localStorage.removeItem('auth-storage')
         if (!window.location.pathname.startsWith('/login')) {
           toast.error('登录已过期，请重新登录')
