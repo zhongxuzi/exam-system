@@ -228,7 +228,8 @@ class CommentResponse(BaseModel):
 
 # ==================== AI ====================
 class AIGenerateQuestionsRequest(BaseModel):
-    knowledge_point: str
+    knowledge_point: Optional[str] = None
+    topic: Optional[str] = None
     type: str = "single_choice"
     difficulty: str = "medium"
     count: int = Field(default=10, ge=1, le=50)
@@ -262,7 +263,10 @@ class DevLogCreate(BaseModel):
     module: str
     commit_id: Optional[str] = None
     files: Optional[List[str]] = None
-    description: str
+    description: Optional[str] = None
+    title: Optional[str] = None
+    content: Optional[str] = None
+    type: Optional[str] = None
 
 class DevLogResponse(BaseModel):
     log_id: str
@@ -297,8 +301,11 @@ class DiscussionResponse(BaseModel):
         from_attributes = True
 
 class ShareCreate(BaseModel):
-    type: str  # question / exam / note
-    target_id: str
+    type: Optional[str] = "link"
+    target_id: Optional[str] = None
+    title: Optional[str] = None
+    content: Optional[str] = None
+    platform: Optional[str] = None
 
 class ShareResponse(BaseModel):
     share_id: str
