@@ -19,6 +19,7 @@ import {
 } from 'chart.js'
 import { Bar, Line, Doughnut } from 'react-chartjs-2'
 import api from '../services/api'
+import LoadingSpinner from '../components/LoadingSpinner'
 
 ChartJS.register(
   CategoryScale,
@@ -87,7 +88,7 @@ export default function Analytics() {
   }
 
   if (loading) {
-    return <div className="text-gray-500 py-12 text-center">加载中...</div>
+    return <LoadingSpinner />
   }
 
   // 分数分布 Bar

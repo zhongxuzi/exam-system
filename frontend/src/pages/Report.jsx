@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import { FiFileText, FiDownload, FiTrendingUp, FiCheckCircle, FiXCircle, FiClock } from 'react-icons/fi'
 import api from '../services/api'
 import toast from 'react-hot-toast'
+import LoadingSpinner from '../components/LoadingSpinner'
 
 export default function Report() {
   const [report, setReport] = useState(null)
@@ -38,7 +39,7 @@ export default function Report() {
     toast.success('报告已导出')
   }
 
-  if (loading) return <div className="text-gray-500">加载中...</div>
+  if (loading) return <LoadingSpinner />
 
   return (
     <div className="space-y-4">

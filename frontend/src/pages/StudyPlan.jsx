@@ -3,6 +3,8 @@ import { motion } from 'framer-motion'
 import { FiPlus, FiTrash2, FiCheckSquare, FiSquare, FiCalendar, FiX } from 'react-icons/fi'
 import api from '../services/api'
 import toast from 'react-hot-toast'
+import LoadingSpinner from '../components/LoadingSpinner'
+import EmptyState from '../components/EmptyState'
 
 export default function StudyPlan() {
   const [plans, setPlans] = useState([])
@@ -144,11 +146,9 @@ export default function StudyPlan() {
       </div>
 
       {view === 'list' && (loading ? (
-        <div className="text-gray-500">加载中...</div>
+        <LoadingSpinner />
       ) : plans.length === 0 ? (
-        <div className="bg-white rounded-lg shadow p-10 text-center text-gray-400">
-          暂无计划
-        </div>
+        <EmptyState title="暂无计划" description="创建学习计划，追踪学习进度" />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {plans.map((plan, idx) => (

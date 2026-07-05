@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { FiMap, FiSearch, FiBookOpen, FiX, FiActivity } from 'react-icons/fi'
 import toast from 'react-hot-toast'
 import api from '../services/api'
+import LoadingSpinner from '../components/LoadingSpinner'
 
 const masteryToLabel = (level) => {
   if (level >= 80) return { label: '已掌握', bg: 'bg-green-100', text: 'text-green-700', bar: 'bg-green-500' }
@@ -98,7 +99,7 @@ export default function KnowledgePoints() {
   const nodeMap = Object.fromEntries(laidNodes.map(n => [n.id, n]))
 
   if (loading) {
-    return <div className="text-gray-500 py-12 text-center">加载中...</div>
+    return <LoadingSpinner />
   }
 
   return (

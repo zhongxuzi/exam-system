@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import { FiUsers, FiShield, FiUserX, FiUserCheck, FiSearch } from 'react-icons/fi'
 import api from '../services/api'
 import toast from 'react-hot-toast'
+import LoadingSpinner from '../components/LoadingSpinner'
 
 const ROLE_LABEL = { admin: '管理员', teacher: '教师', student: '学生', developer: '开发者' }
 const ROLE_COLOR = { admin: 'bg-red-100 text-red-700', teacher: 'bg-blue-100 text-blue-700', student: 'bg-green-100 text-green-700', developer: 'bg-purple-100 text-purple-700' }
@@ -62,7 +63,7 @@ export default function AdminUsers() {
         </select>
       </div>
 
-      {loading ? <div className="text-gray-500">加载中...</div> : (
+      {loading ? <LoadingSpinner /> : (
         <div className="bg-white rounded-lg shadow overflow-hidden">
           <table className="w-full">
             <thead className="bg-gray-50">

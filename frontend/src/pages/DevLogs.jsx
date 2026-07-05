@@ -7,6 +7,8 @@ import {
 import toast from 'react-hot-toast'
 import api from '../services/api'
 import { useAuthStore } from '../stores/authStore'
+import LoadingSpinner from '../components/LoadingSpinner'
+import EmptyState from '../components/EmptyState'
 
 const moduleColors = {
   question: 'bg-blue-100 text-blue-700',
@@ -149,12 +151,9 @@ export default function DevLogs() {
 
       {/* 列表 */}
       {loading ? (
-        <div className="text-center text-gray-500 py-12">加载中...</div>
+        <LoadingSpinner />
       ) : logs.length === 0 ? (
-        <div className="text-center py-12 bg-white rounded-xl shadow-sm">
-          <FiCode className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-          <p className="text-gray-500">暂无开发记录</p>
-        </div>
+        <EmptyState title="暂无开发记录" description="开发日志会显示在这里" />
       ) : (
         <div className="space-y-4">
           {logs.map((log, index) => (

@@ -7,6 +7,7 @@ import logging
 
 from .config import settings
 from .database import engine, Base, SessionLocal
+from .rate_limit import rate_limit_middleware
 from .api import (
     auth, questions, favorites, wrong_questions, exams, plans,
     ai, stats, comments, knowledge_points, social, dev_logs
@@ -45,6 +46,23 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# 限流中间件
+@app.middleware("http")
+async def rate_limit(request: Request, call_next):
+    return await rate_limit_middleware(request, call_next)
+
+
+# 安全 headers 中间件
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
 
 
 # 全局异常处理

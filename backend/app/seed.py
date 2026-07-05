@@ -131,14 +131,14 @@ def init_seed_data(db: Session):
         },
         {
             "type": "single_choice",
-            "content": "以下哪个不是设计模式的类型？",
-            "options": ["创建型", "结构型", "行为型", "并发型"],
-            "answer": "D",
-            "analysis": "GoF 设计模式分为创建型、结构型、行为型三大类。",
-            "knowledge_points": ["设计模式", "软件工程"],
-            "tags": ["设计模式"],
-            "difficulty": "medium",
-            "subject": "软件工程",
+            "content": "以下关于概率的说法，正确的是？",
+            "options": ["概率可以为负数", "概率的取值范围是 0 到 1", "必然事件的概率为 0", "不可能事件的概率为 1"],
+            "answer": "B",
+            "analysis": "概率的取值范围在 0 到 1 之间，0 表示不可能事件，1 表示必然事件。",
+            "knowledge_points": ["概率论", "数学基础"],
+            "tags": ["数学", "概率论"],
+            "difficulty": "easy",
+            "subject": "数学",
         },
         {
             "type": "single_choice",
@@ -190,6 +190,22 @@ def init_seed_data(db: Session):
     )
     db.add(exam2)
 
+    # 第二场考试：模拟考试
+    exam3_questions = questions[5:10]
+    exam3 = Exam(
+        title="模拟考试 - 综合能力测试",
+        description="综合考查编程、网络、操作系统、数学等多学科知识",
+        duration=90,
+        total_score=100,
+        question_ids=[q.question_id for q in exam3_questions],
+        question_scores={q.question_id: 20 for q in exam3_questions},
+        status="published",
+        start_time=datetime.utcnow(),
+        end_time=datetime.utcnow() + timedelta(days=60),
+        created_by=teacher.user_id
+    )
+    db.add(exam3)
+
     # 4. 创建示例学习计划
     plan = StudyPlan(
         user_id=student.user_id,
@@ -209,6 +225,25 @@ def init_seed_data(db: Session):
     )
     db.add(plan)
 
+    # 补充学习计划：前端开发学习
+    plan2 = StudyPlan(
+        user_id=student.user_id,
+        title="前端开发学习计划",
+        description="系统学习 React 和现代前端技术栈",
+        tasks=[
+            {"id": 1, "name": "掌握 HTML/CSS 基础", "completed": True},
+            {"id": 2, "name": "学习 JavaScript 核心概念", "completed": False},
+            {"id": 3, "name": "入门 React 框架", "completed": False},
+            {"id": 4, "name": "学习状态管理方案", "completed": False},
+            {"id": 5, "name": "完成一个完整前端项目", "completed": False},
+        ],
+        schedule="daily",
+        progress=20,
+        start_date=datetime.utcnow(),
+        end_date=datetime.utcnow() + timedelta(days=45)
+    )
+    db.add(plan2)
+
     # 5. 开发记录
     dev_log = DevLog(
         user_id=admin.user_id,
@@ -218,5 +253,14 @@ def init_seed_data(db: Session):
         description="系统初始化：完成核心功能模块开发"
     )
     db.add(dev_log)
+
+    dev_log2 = DevLog(
+        user_id=admin.user_id,
+        module="exam",
+        commit_id="a1b2c3d",
+        files=["backend/app/api/exams.py", "frontend/src/pages/ExamList.jsx"],
+        description="完善考试模块：新增模拟考试、优化考试列表展示"
+    )
+    db.add(dev_log2)
 
     db.commit()

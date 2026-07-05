@@ -7,6 +7,8 @@ import {
 import toast from 'react-hot-toast'
 import api from '../services/api'
 import { useAuthStore } from '../stores/authStore'
+import LoadingSpinner from '../components/LoadingSpinner'
+import EmptyState from '../components/EmptyState'
 
 const TYPE_META = {
   encouragement: { label: '鼓励', bg: 'bg-green-100', text: 'text-green-700' },
@@ -147,12 +149,9 @@ export default function Comments() {
 
       {/* 列表 */}
       {loading ? (
-        <div className="text-center text-gray-500 py-12">加载中...</div>
+        <LoadingSpinner />
       ) : comments.length === 0 ? (
-        <div className="text-center py-12 bg-white rounded-xl shadow-sm">
-          <FiMessageCircle className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-          <p className="text-gray-500">暂无批注</p>
-        </div>
+        <EmptyState title="暂无批注" description="教师批注会显示在这里" />
       ) : (
         <div className="space-y-4">
           {comments.map((comment, index) => {

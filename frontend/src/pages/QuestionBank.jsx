@@ -6,6 +6,8 @@ import {
 } from 'react-icons/fi'
 import api from '../services/api'
 import { useAuthStore } from '../stores/authStore'
+import LoadingSpinner from '../components/LoadingSpinner'
+import EmptyState from '../components/EmptyState'
 
 const typeLabel = {
   single_choice: '单选题',
@@ -218,9 +220,9 @@ export default function QuestionBank() {
       </div>
 
       {loading ? (
-        <div className="text-gray-500">加载中...</div>
+        <LoadingSpinner />
       ) : questions.length === 0 ? (
-        <div className="bg-white rounded-lg shadow p-10 text-center text-gray-400">暂无题目</div>
+        <EmptyState title="暂无题目" description="还没有添加题目" />
       ) : (
         <div className="space-y-3">
           {questions.map((q, idx) => (

@@ -5,6 +5,8 @@ import { FiClock, FiFileText, FiAward, FiPlus, FiPlayCircle } from 'react-icons/
 import api from '../services/api'
 import { useAuthStore } from '../stores/authStore'
 import toast from 'react-hot-toast'
+import LoadingSpinner from '../components/LoadingSpinner'
+import EmptyState from '../components/EmptyState'
 
 const statusLabel = {
   draft: '草稿',
@@ -116,9 +118,9 @@ export default function ExamList() {
       </div>
 
       {loading ? (
-        <div className="text-gray-500">加载中...</div>
+        <LoadingSpinner />
       ) : exams.length === 0 ? (
-        <div className="bg-white rounded-lg shadow p-10 text-center text-gray-400">暂无考试</div>
+        <EmptyState title="暂无考试" description="还没有发布的考试" />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {exams.map((exam, idx) => (

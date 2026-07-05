@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from ..database import get_db
 from ..models import Exam, ExamRecord, Question, User, WrongQuestion, Favorite
 from ..auth import get_current_user
+from ..cache import cache_get, cache_set
 
 router = APIRouter(prefix="/stats", tags=["数据分析"])
 
@@ -15,6 +16,11 @@ async def get_overview(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    cache_key = f"stats:overview:{current_user.user_id}"
+    cached = cache_get(cache_key)
+    if cached:
+        return cached
+
     total_questions = db.query(Question).count()
     total_exams = db.query(ExamRecord).filter(ExamRecord.user_id == current_user.user_id).count()
     total_favorites = db.query(Favorite).filter(Favorite.user_id == current_user.user_id).count()
@@ -28,7 +34,7 @@ async def get_overview(
     # 学习天数
     study_days = len(set(r.created_at.strftime("%Y-%m-%d") for r in records))
 
-    return {
+    result = {
         "total_questions": total_questions,
         "total_exams": total_exams,
         "total_favorites": total_favorites,
@@ -36,6 +42,8 @@ async def get_overview(
         "avg_score": avg_score,
         "study_days": study_days,
     }
+    cache_set(cache_key, result, ttl=60)
+    return result
 
 
 @router.get("/scores")
@@ -44,6 +52,11 @@ async def get_score_stats(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    cache_key = f"stats:scores:{current_user.user_id}:{days}"
+    cached = cache_get(cache_key)
+    if cached:
+        return cached
+
     start_date = datetime.utcnow() - timedelta(days=days)
     records = db.query(ExamRecord).filter(
         ExamRecord.user_id == current_user.user_id,
@@ -73,7 +86,7 @@ async def get_score_stats(
         else:
             distribution["90-100"] += 1
 
-    return {
+    result = {
         "scores": scores,
         "average": round(avg_score, 1),
         "max": max_score,
@@ -81,6 +94,8 @@ async def get_score_stats(
         "count": len(records),
         "distribution": distribution,
     }
+    cache_set(cache_key, result, ttl=60)
+    return result
 
 
 @router.get("/difficulty")

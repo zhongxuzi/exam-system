@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { FiAward, FiTrendingUp } from 'react-icons/fi'
 import api from '../services/api'
+import LoadingSpinner from '../components/LoadingSpinner'
+import EmptyState from '../components/EmptyState'
 
 export default function Ranking() {
   const [ranking, setRanking] = useState([])
@@ -27,8 +29,8 @@ export default function Ranking() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold text-gray-900">成绩排名</h1>
-      {loading ? <div className="text-gray-500">加载中...</div> : ranking.length === 0 ? (
-        <div className="bg-white rounded-lg shadow p-10 text-center text-gray-400">暂无排名数据</div>
+      {loading ? <LoadingSpinner /> : ranking.length === 0 ? (
+        <EmptyState title="暂无排名数据" description="还没有考试成绩记录" />
       ) : (
         <div className="bg-white rounded-lg shadow overflow-hidden">
           <table className="w-full">

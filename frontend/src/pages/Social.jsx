@@ -7,6 +7,8 @@ import {
 import toast from 'react-hot-toast'
 import api from '../services/api'
 import { useAuthStore } from '../stores/authStore'
+import LoadingSpinner from '../components/LoadingSpinner'
+import EmptyState from '../components/EmptyState'
 
 const formatDate = (s) => {
   if (!s) return ''
@@ -252,12 +254,9 @@ export default function Social() {
           </div>
 
           {loading ? (
-            <div className="text-center text-gray-500 py-12">加载中...</div>
+            <LoadingSpinner />
           ) : discussions.length === 0 ? (
-            <div className="text-center py-12 bg-white rounded-xl shadow-sm">
-              <FiUsers className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-              <p className="text-gray-500">暂无讨论</p>
-            </div>
+            <EmptyState title="暂无讨论" description="发起第一个讨论吧" />
           ) : (
             <div className="space-y-4">
               {discussions.map((d, index) => {
