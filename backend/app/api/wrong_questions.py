@@ -170,3 +170,44 @@ async def retry_wrong_questions(
             w.last_retried_at = datetime.now()
     db.commit()
     return {"questions": questions}
+
+
+@router.get("/analysis")
+async def get_wrong_analysis(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """错题分析统计"""
+    wrongs = db.query(WrongQuestion).filter(WrongQuestion.user_id == current_user.user_id).all()
+    
+    if not wrongs:
+        return {"total": 0, "by_type": {}, "by_difficulty": {}, "by_knowledge": {}, "retry_progress": {}}
+    
+    # 按题型统计
+    by_type = {}
+    by_difficulty = {}
+    by_knowledge = {}
+    
+    for w in wrongs:
+        q = db.query(Question).filter(Question.question_id == w.question_id).first()
+        if q:
+            by_type[q.type] = by_type.get(q.type, 0) + 1
+            by_difficulty[q.difficulty] = by_difficulty.get(q.difficulty, 0) + 1
+            if q.knowledge_points:
+                for kp in q.knowledge_points:
+                    by_knowledge[kp] = by_knowledge.get(kp, 0) + 1
+    
+    # 重练进度
+    retried = sum(1 for w in wrongs if (w.retry_count or 0) > 0)
+    
+    return {
+        "total": len(wrongs),
+        "by_type": by_type,
+        "by_difficulty": by_difficulty,
+        "by_knowledge": dict(sorted(by_knowledge.items(), key=lambda x: -x[1])[:10]),
+        "retry_progress": {
+            "total": len(wrongs),
+            "retried": retried,
+            "rate": round(retried / len(wrongs) * 100, 1) if wrongs else 0
+        }
+    }

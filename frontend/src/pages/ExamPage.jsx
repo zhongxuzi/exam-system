@@ -23,6 +23,7 @@ export default function ExamPage() {
   const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState(null)
   const [remaining, setRemaining] = useState(0)
+  const [tabSwitchCount, setTabSwitchCount] = useState(0)
 
   const timerRef = useRef(null)
   const startTimeRef = useRef(null)
@@ -37,13 +38,33 @@ export default function ExamPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
 
+  // 切屏检测
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.hidden && !submittedRef.current && !result) {
+        setTabSwitchCount(prev => {
+          const next = prev + 1
+          if (next >= 3) {
+            toast.error('检测到多次切屏，将自动交卷')
+            handleSubmit(true)
+          } else {
+            toast(`检测到切屏 (${next}/3)，超过3次将自动交卷`, { icon: '⚠️' })
+          }
+          return next
+        })
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => document.removeEventListener('visibilitychange', handleVisibility)
+  }, [result])
+
   const load = async () => {
     submittedRef.current = false
     setLoading(true)
     try {
       const [examRes, qRes] = await Promise.all([
         api.get(`/exams/${id}`),
-        api.get(`/exams/${id}/questions`)
+        api.get(`/exams/${id}/questions`, { params: { shuffle: true } })
       ])
       setExam(examRes.data)
       setQuestions(Array.isArray(qRes.data) ? qRes.data : [])
@@ -149,6 +170,9 @@ export default function ExamPage() {
           <span className={remaining < 60 ? 'text-red-500' : 'text-gray-900'}>
             {formatTime(remaining)}
           </span>
+          {tabSwitchCount > 0 && (
+            <span className="text-sm text-red-500 ml-4">切屏 {tabSwitchCount}/3</span>
+          )}
         </div>
       </div>
 

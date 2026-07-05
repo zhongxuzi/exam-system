@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAuthStore } from '../stores/authStore'
+import api from '../services/api'
 import {
   FiHome, FiBook, FiFileText, FiHeart, FiXCircle,
   FiCalendar, FiMessageSquare, FiUser, FiLogOut,
@@ -30,6 +31,7 @@ const allNavItems = [
 export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [commentUnread, setCommentUnread] = useState(0)
   const { user, logout } = useAuthStore()
   const navigate = useNavigate()
 
@@ -37,6 +39,18 @@ export default function Layout() {
     logout()
     navigate('/login')
   }
+
+  useEffect(() => {
+    const loadUnread = async () => {
+      try {
+        const res = await api.get('/comments/unread-count')
+        setCommentUnread(res.data?.count || 0)
+      } catch (e) {}
+    }
+    loadUnread()
+    const timer = setInterval(loadUnread, 30000)
+    return () => clearInterval(timer)
+  }, [])
 
   const navItems = allNavItems.filter(
     (i) => i.roles.includes('*') || (user?.role && i.roles.includes(user.role))
@@ -84,6 +98,9 @@ export default function Layout() {
             >
               <item.icon className="w-5 h-5 flex-shrink-0" />
               <span>{item.label}</span>
+              {item.path === '/comments' && commentUnread > 0 && (
+                <span className="ml-auto bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">{commentUnread}</span>
+              )}
             </NavLink>
           ))}
         </nav>

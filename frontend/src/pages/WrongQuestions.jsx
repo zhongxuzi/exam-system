@@ -34,6 +34,8 @@ export default function WrongQuestions() {
   const [retryQuestions, setRetryQuestions] = useState([])
   const [retryAnswers, setRetryAnswers] = useState({})
   const [retryLoading, setRetryLoading] = useState(false)
+  const [analysis, setAnalysis] = useState(null)
+  const [showAnalysis, setShowAnalysis] = useState(false)
 
   useEffect(() => {
     load()
@@ -102,6 +104,14 @@ export default function WrongQuestions() {
     } catch (e) {} finally { setRetryLoading(false) }
   }
 
+  const loadAnalysis = async () => {
+    try {
+      const res = await api.get('/wrong-questions/analysis')
+      setAnalysis(res.data)
+      setShowAnalysis(true)
+    } catch (e) {}
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -117,6 +127,12 @@ export default function WrongQuestions() {
           className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm"
         >
           错题重练
+        </button>
+        <button
+          onClick={loadAnalysis}
+          className="flex items-center gap-2 px-4 py-2 border border-primary-300 text-primary-600 rounded-lg hover:bg-primary-50 text-sm"
+        >
+          错题分析
         </button>
       </div>
 
@@ -253,6 +269,58 @@ export default function WrongQuestions() {
               </motion.div>
             )
           })}
+        </div>
+      )}
+
+      {showAnalysis && analysis && (
+        <div className="fixed inset-0 z-50 bg-black bg-opacity-40 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-lg max-h-[80vh] overflow-y-auto p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-gray-900">错题分析</h2>
+              <button onClick={() => setShowAnalysis(false)} className="text-gray-400 hover:text-gray-600">✕</button>
+            </div>
+            <div className="space-y-4">
+              <div className="bg-gray-50 rounded-lg p-4">
+                <h3 className="font-semibold text-gray-700 mb-2">重练进度</h3>
+                <div className="flex items-center gap-3">
+                  <div className="flex-1 bg-gray-200 rounded-full h-3">
+                    <div className="bg-primary-600 h-3 rounded-full" style={{width: `${analysis.retry_progress?.rate || 0}%`}} />
+                  </div>
+                  <span className="text-sm text-gray-600">{analysis.retry_progress?.rate || 0}%</span>
+                </div>
+                <p className="text-xs text-gray-500 mt-1">已重练 {analysis.retry_progress?.retried || 0}/{analysis.retry_progress?.total || 0} 题</p>
+              </div>
+              {Object.keys(analysis.by_type || {}).length > 0 && (
+                <div>
+                  <h3 className="font-semibold text-gray-700 mb-2">按题型分布</h3>
+                  <div className="space-y-2">
+                    {Object.entries(analysis.by_type).map(([type, count]) => (
+                      <div key={type} className="flex items-center gap-2">
+                        <span className="text-sm text-gray-600 w-16">{type === 'single_choice' ? '单选' : type === 'multiple_choice' ? '多选' : type === 'text' ? '主观' : '编程'}</span>
+                        <div className="flex-1 bg-gray-100 rounded-full h-2">
+                          <div className="bg-blue-500 h-2 rounded-full" style={{width: `${count / analysis.total * 100}%`}} />
+                        </div>
+                        <span className="text-sm text-gray-500 w-8 text-right">{count}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {Object.keys(analysis.by_knowledge || {}).length > 0 && (
+                <div>
+                  <h3 className="font-semibold text-gray-700 mb-2">薄弱知识点 TOP</h3>
+                  <div className="space-y-2">
+                    {Object.entries(analysis.by_knowledge).slice(0, 5).map(([kp, count]) => (
+                      <div key={kp} className="flex items-center gap-2">
+                        <span className="text-sm text-gray-600 flex-1 truncate">{kp}</span>
+                        <span className="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded">{count} 题错误</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

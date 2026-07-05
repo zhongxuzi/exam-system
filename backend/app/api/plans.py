@@ -108,3 +108,49 @@ async def delete_plan(
     db.delete(plan)
     db.commit()
     return {"message": "删除成功"}
+
+
+@router.post("/{plan_id}/remind")
+async def set_reminder(
+    plan_id: str,
+    body: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """设置学习计划提醒"""
+    plan = db.query(StudyPlan).filter(
+        StudyPlan.plan_id == plan_id,
+        StudyPlan.user_id == current_user.user_id
+    ).first()
+    if not plan:
+        raise HTTPException(status_code=404, detail="计划不存在")
+    plan.reminder_time = body.get("reminder_time")  # "09:00" 格式
+    plan.reminder_enabled = body.get("enabled", True)
+    db.commit()
+    return {"message": "提醒已设置", "reminder_time": plan.reminder_time}
+
+
+@router.get("/calendar")
+async def get_calendar_data(
+    month: str = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """获取日历视图数据"""
+    plans = db.query(StudyPlan).filter(StudyPlan.user_id == current_user.user_id).all()
+    calendar = {}
+    for p in plans:
+        tasks = p.tasks or []
+        total = len(tasks)
+        completed = sum(1 for t in tasks if t.get("completed"))
+        date_key = str(p.start_date)[:10] if p.start_date else str(p.created_at)[:10]
+        if date_key not in calendar:
+            calendar[date_key] = []
+        calendar[date_key].append({
+            "plan_id": p.plan_id,
+            "title": p.title,
+            "progress": round(completed / total * 100) if total > 0 else 0,
+            "total_tasks": total,
+            "completed_tasks": completed
+        })
+    return calendar

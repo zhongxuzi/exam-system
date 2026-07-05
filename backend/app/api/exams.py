@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+import random as rnd
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import datetime
@@ -104,6 +105,7 @@ async def get_exam(
 @router.get("/{exam_id}/questions")
 async def get_exam_questions(
     exam_id: str,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -117,7 +119,30 @@ async def get_exam_questions(
     questions = db.query(Question).filter(Question.question_id.in_(exam.question_ids)).all()
     # 按考试题目顺序返回
     question_map = {q.question_id: q for q in questions}
-    return [question_map[qid] for qid in exam.question_ids if qid in question_map]
+    result = [question_map[qid] for qid in exam.question_ids if qid in question_map]
+
+    # 转为 dict 以便后续处理
+    result = [{
+        "question_id": q.question_id,
+        "type": q.type,
+        "content": q.content,
+        "options": q.options,
+        "score": q.score if hasattr(q, 'score') else None,
+    } for q in result]
+
+    # 防作弊：题目乱序
+    shuffle = request.query_params.get("shuffle", "false") == "true"
+    if shuffle:
+        for q in result:
+            if q.get("options") and q["type"] in ["single_choice", "multiple_choice"]:
+                opts = list(enumerate(q["options"]))
+                rnd.shuffle(opts)
+                q["options"] = [o[1] for o in opts]
+                # 记录乱序映射用于评分
+                q["shuffle_map"] = {i: o[0] for i, o in enumerate(opts)}
+        rnd.shuffle(result)
+
+    return result
 
 
 @router.post("/{exam_id}/submit", response_model=ExamSubmitResponse)

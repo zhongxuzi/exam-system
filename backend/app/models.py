@@ -127,6 +127,8 @@ class StudyPlan(Base):
     progress = Column(Integer, default=0)
     start_date = Column(DateTime)
     end_date = Column(DateTime)
+    reminder_time = Column(String(10))  # "09:00" 格式
+    reminder_enabled = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -140,6 +142,7 @@ class Comment(Base):
     teacher_id = Column(String(36), ForeignKey('users.user_id'))
     content = Column(Text, nullable=False)
     type = Column(String(50), default='general')
+    is_read = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 class DevLog(Base):

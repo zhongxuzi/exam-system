@@ -8,6 +8,9 @@ export default function StudyPlan() {
   const [plans, setPlans] = useState([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
+  const [view, setView] = useState('list')  // 'list' | 'calendar'
+  const [calendarData, setCalendarData] = useState({})
+  const [currentMonth, setCurrentMonth] = useState(new Date())
   const [form, setForm] = useState({
     title: '',
     description: '',
@@ -18,6 +21,7 @@ export default function StudyPlan() {
 
   useEffect(() => {
     load()
+    loadCalendar()
   }, [])
 
   const load = async () => {
@@ -28,6 +32,13 @@ export default function StudyPlan() {
     } catch (e) {} finally {
       setLoading(false)
     }
+  }
+
+  const loadCalendar = async () => {
+    try {
+      const res = await api.get('/plans/calendar')
+      setCalendarData(res.data || {})
+    } catch (e) {}
   }
 
   const openCreate = () => {
@@ -117,7 +128,13 @@ export default function StudyPlan() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">学习计划</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-bold text-gray-900">学习计划</h1>
+          <div className="flex gap-2">
+            <button onClick={() => setView('list')} className={`px-3 py-1 rounded-lg text-sm ${view === 'list' ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-600'}`}>列表</button>
+            <button onClick={() => { setView('calendar'); loadCalendar() }} className={`px-3 py-1 rounded-lg text-sm ${view === 'calendar' ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-600'}`}>日历</button>
+          </div>
+        </div>
         <button
           onClick={openCreate}
           className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
@@ -126,7 +143,7 @@ export default function StudyPlan() {
         </button>
       </div>
 
-      {loading ? (
+      {view === 'list' && (loading ? (
         <div className="text-gray-500">加载中...</div>
       ) : plans.length === 0 ? (
         <div className="bg-white rounded-lg shadow p-10 text-center text-gray-400">
@@ -200,6 +217,40 @@ export default function StudyPlan() {
               </div>
             </motion.div>
           ))}
+        </div>
+      ))}
+
+      {view === 'calendar' && (
+        <div className="bg-white rounded-lg shadow p-5">
+          <div className="flex items-center justify-between mb-4">
+            <button onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1))} className="p-2 hover:bg-gray-100 rounded">&lt;</button>
+            <h3 className="font-semibold">{currentMonth.getFullYear()}年{currentMonth.getMonth() + 1}月</h3>
+            <button onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1))} className="p-2 hover:bg-gray-100 rounded">&gt;</button>
+          </div>
+          <div className="grid grid-cols-7 gap-1 text-center text-xs">
+            {['日','一','二','三','四','五','六'].map(d => <div key={d} className="py-2 font-medium text-gray-500">{d}</div>)}
+            {(() => {
+              const year = currentMonth.getFullYear()
+              const month = currentMonth.getMonth()
+              const firstDay = new Date(year, month, 1).getDay()
+              const daysInMonth = new Date(year, month + 1, 0).getDate()
+              const cells = []
+              for (let i = 0; i < firstDay; i++) cells.push(<div key={`e${i}`} />)
+              for (let d = 1; d <= daysInMonth; d++) {
+                const dateKey = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`
+                const dayPlans = calendarData[dateKey] || []
+                cells.push(
+                  <div key={d} className={`p-2 rounded-lg min-h-[60px] ${dayPlans.length > 0 ? 'bg-primary-50' : 'hover:bg-gray-50'}`}>
+                    <div className="font-medium text-gray-700">{d}</div>
+                    {dayPlans.map((p, i) => (
+                      <div key={i} className="text-[10px] text-primary-600 truncate mt-0.5" title={`${p.title} ${p.progress}%`}>{p.title}</div>
+                    ))}
+                  </div>
+                )
+              }
+              return cells
+            })()}
+          </div>
         </div>
       )}
 

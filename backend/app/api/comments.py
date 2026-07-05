@@ -90,6 +90,7 @@ async def create_comment(
     db.commit()
     db.refresh(comment)
 
+    # 标记有新通知（前端可通过轮询检查）
     users = {current_user.user_id: current_user, student.user_id: student}
     return _to_response(comment, users)
 
@@ -106,3 +107,34 @@ async def delete_comment(
     db.delete(comment)
     db.commit()
     return {"message": "删除成功"}
+
+
+@router.get("/unread-count")
+async def get_unread_count(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """获取未读批注数量"""
+    from ..models import Comment
+    count = db.query(Comment).filter(
+        Comment.user_id == current_user.user_id,
+        Comment.is_read == False
+    ).count()
+    return {"count": count}
+
+@router.put("/{comment_id}/read")
+async def mark_as_read(
+    comment_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """标记批注为已读"""
+    from ..models import Comment
+    comment = db.query(Comment).filter(
+        Comment.comment_id == comment_id,
+        Comment.user_id == current_user.user_id
+    ).first()
+    if comment:
+        comment.is_read = True
+        db.commit()
+    return {"message": "已标记已读"}
