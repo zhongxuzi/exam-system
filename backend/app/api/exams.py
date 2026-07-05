@@ -42,7 +42,7 @@ def _to_response(exam: Exam) -> dict:
     }
 
 
-@router.get("", response_model=List[ExamResponse])
+@router.get("/", response_model=List[ExamResponse])
 async def get_exams(
     status: Optional[str] = None,
     skip: int = Query(0, ge=0),
@@ -57,7 +57,7 @@ async def get_exams(
     return [_to_response(e) for e in exams]
 
 
-@router.post("", response_model=ExamResponse)
+@router.post("/", response_model=ExamResponse)
 async def create_exam(
     exam_data: ExamCreate,
     db: Session = Depends(get_db),
@@ -88,6 +88,36 @@ async def create_exam(
     db.commit()
     db.refresh(exam)
     return _to_response(exam)
+
+
+@router.get("/ranking")
+async def get_score_ranking(
+    limit: int = 20,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """成绩排名"""
+    from sqlalchemy import func
+    ranking = db.query(
+        ExamRecord.user_id,
+        func.avg(ExamRecord.score).label('avg_score'),
+        func.count(ExamRecord.record_id).label('exam_count'),
+        func.max(ExamRecord.score).label('max_score')
+    ).group_by(ExamRecord.user_id).order_by(func.avg(ExamRecord.score).desc()).limit(limit).all()
+
+    result = []
+    for i, r in enumerate(ranking):
+        user = db.query(User).filter(User.user_id == r.user_id).first()
+        result.append({
+            "rank": i + 1,
+            "user_id": r.user_id,
+            "name": user.name if user else "未知",
+            "class_name": user.class_name if user else None,
+            "avg_score": round(float(r.avg_score), 1),
+            "exam_count": r.exam_count,
+            "max_score": float(r.max_score)
+        })
+    return result
 
 
 @router.get("/{exam_id}", response_model=ExamResponse)
@@ -302,36 +332,6 @@ async def manual_grade(
     record.score = min(record.score + extra_score, record.total_score)
     db.commit()
     return {"message": "评分完成", "new_score": record.score}
-
-
-@router.get("/ranking")
-async def get_score_ranking(
-    limit: int = 20,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """成绩排名"""
-    from sqlalchemy import func
-    ranking = db.query(
-        ExamRecord.user_id,
-        func.avg(ExamRecord.score).label('avg_score'),
-        func.count(ExamRecord.record_id).label('exam_count'),
-        func.max(ExamRecord.score).label('max_score')
-    ).group_by(ExamRecord.user_id).order_by(func.avg(ExamRecord.score).desc()).limit(limit).all()
-
-    result = []
-    for i, r in enumerate(ranking):
-        user = db.query(User).filter(User.user_id == r.user_id).first()
-        result.append({
-            "rank": i + 1,
-            "user_id": r.user_id,
-            "name": user.name if user else "未知",
-            "class_name": user.class_name if user else None,
-            "avg_score": round(float(r.avg_score), 1),
-            "exam_count": r.exam_count,
-            "max_score": float(r.max_score)
-        })
-    return result
 
 
 @router.post("/{exam_id}/practice")

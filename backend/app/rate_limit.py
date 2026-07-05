@@ -19,8 +19,8 @@ class RateLimiter:
         return True
 
 
-limiter = RateLimiter(requests_per_minute=120)
-auth_limiter = RateLimiter(requests_per_minute=10)  # 登录注册限流更严格
+limiter = RateLimiter(requests_per_minute=200)
+auth_limiter = RateLimiter(requests_per_minute=30)  # 登录注册限流
 
 
 async def rate_limit_middleware(request: Request, call_next):

@@ -18,7 +18,7 @@ def _compute_progress(tasks) -> int:
     return int(done * 100 / total) if total else 0
 
 
-@router.get("", response_model=List[PlanResponse])
+@router.get("/", response_model=List[PlanResponse])
 async def get_plans(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
@@ -31,7 +31,7 @@ async def get_plans(
     return plans
 
 
-@router.post("", response_model=PlanResponse)
+@router.post("/", response_model=PlanResponse)
 async def create_plan(
     plan_data: PlanCreate,
     db: Session = Depends(get_db),

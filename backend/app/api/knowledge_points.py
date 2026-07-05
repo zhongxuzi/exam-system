@@ -15,7 +15,7 @@ class KnowledgePointResponse(BaseModel):
     question_count: int
     mastery_level: float  # 0-100
 
-@router.get("", response_model=List[KnowledgePointResponse])
+@router.get("/", response_model=List[KnowledgePointResponse])
 async def get_knowledge_points(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)

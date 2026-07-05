@@ -13,7 +13,7 @@ from ..auth import get_current_user, require_role
 router = APIRouter(prefix="/questions", tags=["题库"])
 
 
-@router.get("", response_model=List[QuestionResponse])
+@router.get("/", response_model=List[QuestionResponse])
 async def get_questions(
     tag: Optional[str] = None,
     difficulty: Optional[str] = None,
@@ -62,7 +62,7 @@ async def recommend_questions(
     return random.sample(questions, limit)
 
 
-@router.post("", response_model=QuestionResponse)
+@router.post("/", response_model=QuestionResponse)
 async def create_question(
     question_data: QuestionCreate,
     db: Session = Depends(get_db),

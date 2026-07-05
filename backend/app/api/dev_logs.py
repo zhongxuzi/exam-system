@@ -23,7 +23,7 @@ def _to_response(log: DevLog, users: dict):
     }
 
 
-@router.get("", response_model=List[DevLogResponse])
+@router.get("/", response_model=List[DevLogResponse])
 async def get_dev_logs(
     module: Optional[str] = None,
     skip: int = Query(0, ge=0),
@@ -42,7 +42,7 @@ async def get_dev_logs(
     return [_to_response(log, users) for log in logs]
 
 
-@router.post("", response_model=DevLogResponse)
+@router.post("/", response_model=DevLogResponse)
 async def create_dev_log(
     log_data: DevLogCreate,
     db: Session = Depends(get_db),

@@ -19,7 +19,7 @@ def _to_response(fav: Favorite, question: Question = None):
     }
 
 
-@router.get("", response_model=List[FavoriteResponse])
+@router.get("/", response_model=List[FavoriteResponse])
 async def get_favorites(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
@@ -36,7 +36,7 @@ async def get_favorites(
     return [_to_response(f, questions.get(f.question_id)) for f in favorites]
 
 
-@router.post("", response_model=FavoriteResponse)
+@router.post("/", response_model=FavoriteResponse)
 async def add_favorite(
     favorite_data: FavoriteCreate,
     db: Session = Depends(get_db),

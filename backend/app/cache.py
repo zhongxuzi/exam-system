@@ -1,9 +1,9 @@
 """Redis 缓存工具"""
 import json
-import redis
 from .config import settings
 
 try:
+    import redis
     redis_client = redis.from_url(settings.REDIS_URL, decode_responses=True)
     redis_client.ping()
     REDIS_AVAILABLE = True

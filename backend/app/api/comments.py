@@ -27,7 +27,7 @@ def _to_response(c: Comment, users: dict):
     }
 
 
-@router.get("", response_model=List[CommentResponse])
+@router.get("/", response_model=List[CommentResponse])
 async def get_comments(
     exam_id: Optional[str] = None,
     question_id: Optional[str] = None,
@@ -67,7 +67,7 @@ async def get_comments(
     return [_to_response(c, users) for c in comments]
 
 
-@router.post("", response_model=CommentResponse)
+@router.post("/", response_model=CommentResponse)
 async def create_comment(
     comment_data: CommentCreate,
     db: Session = Depends(get_db),

@@ -184,8 +184,12 @@ async def get_learning_report(
         WrongQuestion.created_at >= since
     ).all()
 
-    total_questions = sum(r.correct_count + r.wrong_count for r in records)
-    total_correct = sum(r.correct_count for r in records)
+    total_questions = 0
+    total_correct = 0
+    for r in records:
+        if r.correctness:
+            total_questions += len(r.correctness)
+            total_correct += sum(1 for v in r.correctness.values() if v)
 
     return {
         "period": f"最近{days}天",
