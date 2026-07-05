@@ -57,7 +57,7 @@ export default function Social() {
       const res = await api.get('/social/discussions', { params })
       setDiscussions(Array.isArray(res.data) ? res.data : [])
     } catch (e) {
-      toast.error('加载讨论失败')
+      // handled
     } finally {
       setLoading(false)
     }

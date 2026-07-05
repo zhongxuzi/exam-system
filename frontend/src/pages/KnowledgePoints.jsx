@@ -29,14 +29,14 @@ export default function KnowledgePoints() {
   const loadData = async () => {
     setLoading(true)
     try {
-      const [kpRes, mapRes] = await Promise.all([
+      const [kpRes, mapRes] = await Promise.allSettled([
         api.get('/knowledge-points'),
         api.get('/knowledge-points/map')
       ])
-      setPoints(Array.isArray(kpRes.data) ? kpRes.data : [])
-      setMapData(mapRes.data || { nodes: [], edges: [] })
+      if (kpRes.status === 'fulfilled') setPoints(Array.isArray(kpRes.value.data) ? kpRes.value.data : [])
+      if (mapRes.status === 'fulfilled') setMapData(mapRes.value.data || { nodes: [], edges: [] })
     } catch (e) {
-      toast.error('加载知识点数据失败')
+      // handled
     } finally {
       setLoading(false)
     }
@@ -50,7 +50,7 @@ export default function KnowledgePoints() {
       const res = await api.get(`/knowledge-points/${encodeURIComponent(kp.name)}/questions`)
       setQuestions(Array.isArray(res.data) ? res.data : [])
     } catch (e) {
-      toast.error('加载题目失败')
+      // handled
     } finally {
       setQuestionsLoading(false)
     }

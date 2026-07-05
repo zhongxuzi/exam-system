@@ -130,11 +130,11 @@ cp .env.example .env
 # 编辑 .env 文件配置数据库连接等信息
 
 # 启动服务
-python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8100
 ```
 
-后端服务将在 http://localhost:8000 启动
-API 文档：http://localhost:8000/docs
+后端服务将在 http://localhost:8100 启动
+API 文档：http://localhost:8100/docs
 
 ### 4. 启动前端
 
@@ -148,11 +148,15 @@ npm install
 npm run dev
 ```
 
-前端应用将在 http://localhost:5173 启动
+前端应用将在 http://localhost:5273 启动
 
 ### 5. 访问应用
 
-打开浏览器访问 http://localhost:5173，注册新账号即可开始使用。
+打开浏览器访问 http://localhost:5273，使用测试账号登录：
+
+- 管理员：`admin@example.com` / `admin123`
+- 教师：`teacher@example.com` / `teacher123`
+- 学生：`student@example.com` / `student123`
 
 ## 环境变量配置
 
@@ -166,7 +170,7 @@ DATABASE_URL=mysql+pymysql://root:password@localhost:3306/exam_db
 SECRET_KEY=your-secret-key-here-change-in-production
 
 # 允许的前端域名
-ALLOWED_ORIGINS=http://localhost:5173,http://localhost:3000
+ALLOWED_ORIGINS=http://localhost:5273,http://localhost:3000
 ```
 
 ## API 接口
@@ -210,7 +214,7 @@ ALLOWED_ORIGINS=http://localhost:5173,http://localhost:3000
 - `GET/POST /social/discussions` - 社区讨论
 - `GET/POST /dev-logs` - 开发记录
 
-完整 API 文档请访问：http://localhost:8000/docs
+完整 API 文档请访问：http://localhost:8100/docs
 
 ## 生产环境部署
 
@@ -234,7 +238,7 @@ npm run build
 ```bash
 cd backend
 pip install -r requirements.txt
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
+uvicorn app.main:app --host 0.0.0.0 --port 8100 --workers 4
 ```
 
 3. **Nginx 配置示例**
@@ -251,7 +255,7 @@ server {
 
     # API 代理
     location /api {
-        proxy_pass http://localhost:8000;
+        proxy_pass http://localhost:8100;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
     }
@@ -282,6 +286,9 @@ A: 请确保后端服务已启动，并检查 `vite.config.js` 中的代理配�
 
 ### Q: Docker 启动失败
 A: 请确保 Docker Desktop 已启动，并且端口 3306 和 6379 未被占用。
+
+### Q: 测试账号无法登录
+A: 请确保已运行种子数据初始化脚本：`cd backend && python init_seed.py`
 
 ## 许可证
 

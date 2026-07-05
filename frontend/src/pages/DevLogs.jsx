@@ -60,7 +60,7 @@ export default function DevLogs() {
       const res = await api.get('/dev-logs', { params })
       setLogs(Array.isArray(res.data) ? res.data : [])
     } catch (e) {
-      toast.error('加载开发记录失败')
+      // handled
     } finally {
       setLoading(false)
     }

@@ -57,7 +57,7 @@ export default function Comments() {
       const res = await api.get('/comments', { params })
       setComments(Array.isArray(res.data) ? res.data : [])
     } catch (e) {
-      toast.error('加载批注失败')
+      // handled
     } finally {
       setLoading(false)
     }
