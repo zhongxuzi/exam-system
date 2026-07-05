@@ -1,11 +1,17 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from typing import Literal
 
 from ..database import get_db
 from ..models import User
 from ..schemas import UserCreate, UserLogin, UserResponse, TokenResponse, UserUpdate, MessageResponse
 from .. import schemas
 from ..auth import verify_password, get_password_hash, create_access_token, get_current_user
+
+
+class RoleUpdate(BaseModel):
+    role: Literal["student", "teacher", "admin"]
 
 router = APIRouter(prefix="/auth", tags=["认证"])
 
@@ -142,7 +148,7 @@ async def list_users(
 @router.put("/users/{user_id}/role")
 async def update_user_role(
     user_id: str,
-    body: dict,
+    body: RoleUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -152,7 +158,7 @@ async def update_user_role(
     user = db.query(User).filter(User.user_id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="用户不存在")
-    new_role = body.get("role")
+    new_role = body.role
     if new_role not in ["student", "teacher", "admin", "developer"]:
         raise HTTPException(status_code=400, detail="无效角色")
     user.role = new_role

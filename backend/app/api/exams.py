@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import datetime
+from pydantic import BaseModel, Field
 
 from ..database import get_db
 from ..models import Exam, ExamRecord, Question, User, WrongQuestion
@@ -10,6 +11,11 @@ from ..schemas import ExamCreate, ExamResponse, ExamSubmit, ExamRecordResponse, 
 from ..auth import get_current_user, require_role
 
 router = APIRouter(prefix="/exams", tags=["考试"])
+
+
+class ManualGradeRequest(BaseModel):
+    score: float = Field(..., ge=0)
+    feedback: Optional[str] = None
 
 
 def _normalize_answer(ans) -> str:
@@ -314,7 +320,7 @@ async def delete_exam(
 async def manual_grade(
     exam_id: str,
     record_id: str,
-    body: dict,
+    body: ManualGradeRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -327,9 +333,9 @@ async def manual_grade(
     ).first()
     if not record:
         raise HTTPException(status_code=404, detail="记录不存在")
-    scores = body.get("scores", {})  # {question_id: score}
-    extra_score = sum(scores.values())
-    record.score = min(record.score + extra_score, record.total_score)
+    record.score = body.score
+    if body.feedback:
+        record.grade_comment = body.feedback
     db.commit()
     return {"message": "评分完成", "new_score": record.score}
 

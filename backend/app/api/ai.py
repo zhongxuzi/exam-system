@@ -218,7 +218,7 @@ async def analyze_wrong_questions(
     current_user: User = Depends(get_current_user)
 ):
     """AI 错题诊断"""
-    user_id = request.user_id or current_user.user_id
+    user_id = current_user.user_id
 
     wrong_questions = db.query(WrongQuestion).filter(
         WrongQuestion.user_id == user_id

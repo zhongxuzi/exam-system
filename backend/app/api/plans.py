@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
 
 from ..database import get_db
 from ..models import StudyPlan, User
@@ -8,6 +9,11 @@ from ..schemas import PlanCreate, PlanResponse, PlanUpdate
 from ..auth import get_current_user
 
 router = APIRouter(prefix="/plans", tags=["学习计划"])
+
+
+class ReminderRequest(BaseModel):
+    reminder_time: Optional[str] = None
+    enabled: bool = True
 
 
 def _compute_progress(tasks) -> int:
@@ -113,7 +119,7 @@ async def delete_plan(
 @router.post("/{plan_id}/remind")
 async def set_reminder(
     plan_id: str,
-    body: dict,
+    body: ReminderRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -124,8 +130,8 @@ async def set_reminder(
     ).first()
     if not plan:
         raise HTTPException(status_code=404, detail="计划不存在")
-    plan.reminder_time = body.get("reminder_time")  # "09:00" 格式
-    plan.reminder_enabled = body.get("enabled", True)
+    plan.reminder_time = body.reminder_time
+    plan.reminder_enabled = body.enabled
     db.commit()
     return {"message": "提醒已设置", "reminder_time": plan.reminder_time}
 

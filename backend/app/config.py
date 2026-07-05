@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379/0"
 
     # JWT
-    SECRET_KEY: str = "your-secret-key-here-change-in-production"
+    SECRET_KEY: str = ""
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
 
@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     ANTHROPIC_API_KEY: str = ""
 
     # 应用
-    DEBUG: bool = True
+    DEBUG: bool = False
     ALLOWED_ORIGINS: str = "http://localhost:5273,http://localhost:3000"
 
     # Celery
@@ -27,6 +27,12 @@ class Settings(BaseSettings):
     @property
     def allowed_origins_list(self) -> List[str]:
         return [origin.strip() for origin in self.ALLOWED_ORIGINS.split(",")]
+
+    def validate(self):
+        if not self.SECRET_KEY:
+            raise ValueError("SECRET_KEY must be set in environment variables")
+        if "change-in-production" in self.SECRET_KEY:
+            raise ValueError("SECRET_KEY must be changed from default value")
 
     class Config:
         env_file = ".env"

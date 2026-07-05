@@ -1,13 +1,15 @@
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, Request, status, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy import text
 import logging
+import jwt
 
 from .config import settings
 from .database import engine, Base, SessionLocal
 from .rate_limit import rate_limit_middleware
+from .auth import get_current_user
 from .api import (
     auth, questions, favorites, wrong_questions, exams, plans,
     ai, stats, comments, knowledge_points, social, dev_logs
@@ -34,8 +36,8 @@ app = FastAPI(
     title="在线考试题库系统 API",
     description="智能在线考试平台，支持题库管理、AI 助学、错题分析等功能",
     version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
+    docs_url="/docs" if settings.DEBUG else None,
+    redoc_url="/redoc" if settings.DEBUG else None,
     redirect_slashes=False,
 )
 
@@ -44,8 +46,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins_list,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 
@@ -79,9 +81,11 @@ async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
 @app.exception_handler(Exception)
 async def general_exception_handler(request: Request, exc: Exception):
     logger.error(f"Unhandled error: {exc}", exc_info=True)
+    import traceback
+    print(f"[ERROR] Unhandled exception: {traceback.format_exc()}")
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        content={"detail": f"服务器内部错误: {str(exc)}"}
+        content={"detail": "服务器内部错误，请稍后重试"}
     )
 
 
@@ -99,6 +103,7 @@ for r in routers:
 async def startup_event():
     """启动时初始化种子数据"""
     logger.info("应用启动中...")
+    settings.validate()
     try:
         from .seed import init_seed_data
         db = SessionLocal()
@@ -132,7 +137,7 @@ async def health_check():
     except Exception as e:
         return JSONResponse(
             status_code=503,
-            content={"status": "unhealthy", "error": str(e)}
+            content={"status": "unhealthy", "error": "数据库连接异常"}
         )
 
 
@@ -167,6 +172,21 @@ manager = ConnectionManager()
 
 @app.websocket("/ws/{user_id}")
 async def websocket_endpoint(websocket: WebSocket, user_id: str):
+    # 验证 token
+    token = websocket.query_params.get("token")
+    if not token:
+        await websocket.close(code=4001)
+        return
+    try:
+        from .auth import verify_token
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        token_user_id = payload.get("sub")
+        if token_user_id != user_id:
+            await websocket.close(code=4003)
+            return
+    except Exception:
+        await websocket.close(code=4001)
+        return
     await manager.connect(websocket, user_id)
     try:
         while True:
@@ -178,7 +198,9 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
         manager.disconnect(websocket, user_id)
 
 @app.post("/notify/{user_id}")
-async def send_notification(user_id: str, body: dict):
+async def send_notification(user_id: str, body: dict, current_user = Depends(get_current_user)):
+    if current_user.role not in ["admin", "teacher"] and current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="无权发送通知")
     """发送实时通知（供内部调用）"""
     await manager.send_to_user(user_id, {
         "type": body.get("type", "info"),

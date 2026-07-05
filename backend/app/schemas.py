@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr, Field
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 from datetime import datetime
 
 # ==================== 通用响应 ====================
@@ -17,7 +17,7 @@ class UserCreate(BaseModel):
     name: str
     email: EmailStr
     password: str = Field(min_length=6)
-    role: Optional[str] = "student"
+    role: Optional[Literal["student", "teacher"]] = "student"
     class_name: Optional[str] = None
     grade: Optional[str] = None
 
@@ -26,12 +26,12 @@ class UserLogin(BaseModel):
     password: str
 
 class UserUpdate(BaseModel):
-    name: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=50)
     email: Optional[EmailStr] = None
     class_name: Optional[str] = None
     grade: Optional[str] = None
-    avatar: Optional[str] = None
-    bio: Optional[str] = None
+    avatar: Optional[str] = Field(None, max_length=500)
+    bio: Optional[str] = Field(None, max_length=500)
     current_password: Optional[str] = None
     new_password: Optional[str] = None
 
@@ -56,14 +56,14 @@ class TokenResponse(BaseModel):
 
 # ==================== 题目 ====================
 class QuestionCreate(BaseModel):
-    type: str
+    type: Literal["single_choice", "multiple_choice", "text", "code"]
     content: str
     options: Optional[List[str]] = None
     answer: str
     analysis: Optional[str] = None
     knowledge_points: Optional[List[str]] = None
     tags: Optional[List[str]] = None
-    difficulty: str = "medium"
+    difficulty: Literal["easy", "medium", "hard"] = "medium"
     subject: Optional[str] = None
 
 class QuestionResponse(BaseModel):
@@ -207,7 +207,7 @@ class CommentCreate(BaseModel):
     exam_id: Optional[str] = None
     question_id: Optional[str] = None
     user_id: str
-    content: str
+    content: str = Field(..., min_length=1, max_length=5000)
     type: Optional[str] = "general"
 
 class CommentResponse(BaseModel):
@@ -230,7 +230,7 @@ class AIGenerateQuestionsRequest(BaseModel):
     knowledge_point: str
     type: str = "single_choice"
     difficulty: str = "medium"
-    count: int = 10
+    count: int = Field(default=10, ge=1, le=50)
     save_to_bank: bool = False
 
 class AIChatRequest(BaseModel):

@@ -1,6 +1,6 @@
-from sqlalchemy import Column, String, Integer, Text, DateTime, Enum, JSON, ForeignKey, Boolean, Float
+from sqlalchemy import Column, String, Integer, Text, DateTime, Enum, JSON, ForeignKey, Boolean, Float, UniqueConstraint
 from sqlalchemy.orm import relationship
-from datetime import datetime
+from datetime import datetime, timezone
 import uuid
 
 from .database import Base
@@ -21,8 +21,9 @@ class User(Base):
     avatar = Column(String(500))
     bio = Column(Text)
     is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    token_version = Column(Integer, default=0)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
     # 关系
     questions = relationship("Question", back_populates="creator")
@@ -46,8 +47,8 @@ class Question(Base):
     correct_count = Column(Integer, default=0)
     total_attempts = Column(Integer, default=0)
     created_by = Column(String(36), ForeignKey('users.user_id'), index=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
     # 关系
     creator = relationship("User", back_populates="questions")
@@ -55,11 +56,12 @@ class Question(Base):
 
 class Favorite(Base):
     __tablename__ = "favorites"
+    __table_args__ = (UniqueConstraint('user_id', 'question_id', name='uq_user_question_favorite'),)
 
     favorite_id = Column(String(36), primary_key=True, default=generate_uuid)
     user_id = Column(String(36), ForeignKey('users.user_id'), nullable=False, index=True)
     question_id = Column(String(36), ForeignKey('questions.question_id'), nullable=False, index=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     # 关系
     user = relationship("User", back_populates="favorites")
@@ -77,7 +79,7 @@ class WrongQuestion(Base):
     notes = Column(Text)
     retry_count = Column(Integer, default=0)
     last_retried_at = Column(DateTime)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     # 关系
     user = relationship("User", back_populates="wrong_questions")
@@ -97,7 +99,7 @@ class Exam(Base):
     start_time = Column(DateTime)
     end_time = Column(DateTime)
     created_by = Column(String(36), ForeignKey('users.user_id'), index=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 class ExamRecord(Base):
     __tablename__ = "exam_records"
@@ -113,7 +115,7 @@ class ExamRecord(Base):
     start_time = Column(DateTime)
     end_time = Column(DateTime)
     status = Column(Enum('in_progress', 'submitted', 'graded'), default='in_progress')
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 class StudyPlan(Base):
     __tablename__ = "plans"
@@ -129,8 +131,8 @@ class StudyPlan(Base):
     end_date = Column(DateTime)
     reminder_time = Column(String(10))  # "09:00" 格式
     reminder_enabled = Column(Boolean, default=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
 class Comment(Base):
     __tablename__ = "comments"
@@ -143,7 +145,7 @@ class Comment(Base):
     content = Column(Text, nullable=False)
     type = Column(String(50), default='general')
     is_read = Column(Boolean, default=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 class DevLog(Base):
     __tablename__ = "dev_logs"
@@ -154,7 +156,7 @@ class DevLog(Base):
     commit_id = Column(String(40))
     files = Column(JSON)
     description = Column(Text)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 class AIGeneration(Base):
     __tablename__ = "ai_generations"
@@ -166,7 +168,7 @@ class AIGeneration(Base):
     result = Column(JSON)
     model = Column(String(50))
     tokens_used = Column(Integer)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 class AIConversation(Base):
     __tablename__ = "ai_conversations"
@@ -175,8 +177,8 @@ class AIConversation(Base):
     user_id = Column(String(36), ForeignKey('users.user_id'), nullable=False)
     messages = Column(JSON)
     context = Column(JSON)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
 class Discussion(Base):
     __tablename__ = "discussions"
@@ -187,8 +189,9 @@ class Discussion(Base):
     content = Column(Text, nullable=False)
     tags = Column(JSON)
     likes = Column(Integer, default=0)
+    liked_by = Column(JSON, default=list)
     replies = Column(Integer, default=0)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 class Share(Base):
     __tablename__ = "shares"
@@ -198,4 +201,4 @@ class Share(Base):
     type = Column(String(50))  # question / exam / note
     target_id = Column(String(36))
     share_link = Column(String(500))
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))

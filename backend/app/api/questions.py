@@ -1,9 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, cast, String as SqlString
+from sqlalchemy import or_, cast, String as SqlString, func
 from typing import List, Optional
 import random
 from uuid import uuid4
+from pydantic import BaseModel, Field
 
 from ..database import get_db
 from ..models import Question, User
@@ -11,6 +12,25 @@ from ..schemas import QuestionCreate, QuestionResponse
 from ..auth import get_current_user, require_role
 
 router = APIRouter(prefix="/questions", tags=["题库"])
+
+
+class BatchDeleteRequest(BaseModel):
+    question_ids: List[str]
+
+
+class BatchTagRequest(BaseModel):
+    question_ids: List[str]
+    tags: List[str]
+
+
+class ImportQuestionsRequest(BaseModel):
+    questions: List[dict]
+
+
+class RandomQuestionsRequest(BaseModel):
+    count: int = Field(default=10, ge=1, le=50)
+    difficulty: Optional[str] = None
+    knowledge_point: Optional[str] = None
 
 
 @router.get("/", response_model=List[QuestionResponse])
@@ -54,12 +74,12 @@ async def recommend_questions(
     current_user: User = Depends(get_current_user)
 ):
     """智能推荐题目"""
-    questions = db.query(Question).all()
-    if not questions:
+    all_questions = db.query(Question).order_by(func.random()).limit(100).all()
+    if not all_questions:
         return []
-    if len(questions) <= limit:
-        return questions
-    return random.sample(questions, limit)
+    if len(all_questions) <= limit:
+        return all_questions
+    return random.sample(all_questions, limit)
 
 
 @router.post("/", response_model=QuestionResponse)
@@ -154,15 +174,15 @@ async def batch_delete_questions(
 
 @router.post("/batch-tag")
 async def batch_update_tags(
-    body: dict,
+    body: BatchTagRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """批量修改标签"""
     if current_user.role not in ['teacher', 'admin']:
         raise HTTPException(status_code=403, detail="权限不足")
-    ids = body.get("question_ids", [])
-    tags = body.get("tags", [])
+    ids = body.question_ids
+    tags = body.tags
     if not ids:
         raise HTTPException(status_code=400, detail="请选择题目")
     questions = db.query(Question).filter(Question.question_id.in_(ids)).all()
@@ -174,14 +194,14 @@ async def batch_update_tags(
 
 @router.post("/import")
 async def import_questions(
-    body: dict,
+    body: ImportQuestionsRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """批量导入题目（JSON 格式）"""
     if current_user.role not in ['teacher', 'admin']:
         raise HTTPException(status_code=403, detail="权限不足")
-    questions_data = body.get("questions", [])
+    questions_data = body.questions
     imported = 0
     for qd in questions_data:
         q = Question(
@@ -205,14 +225,14 @@ async def import_questions(
 
 @router.post("/random")
 async def get_random_questions(
-    body: dict,
+    body: RandomQuestionsRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """随机抽题"""
-    count = body.get("count", 10)
-    difficulty = body.get("difficulty")
-    knowledge_point = body.get("knowledge_point")
+    count = body.count
+    difficulty = body.difficulty
+    knowledge_point = body.knowledge_point
 
     query = db.query(Question)
     if difficulty:

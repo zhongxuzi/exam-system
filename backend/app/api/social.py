@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from uuid import uuid4
 from datetime import datetime
 
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/social", tags=["社交分享"])
 
 
 class ReplyCreate(BaseModel):
-    content: str
+    content: str = Field(..., min_length=1, max_length=2000)
 
 
 def _to_discussion_response(d: Discussion, users: dict):
@@ -91,12 +91,17 @@ async def like_discussion(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    d = db.query(Discussion).filter(Discussion.discussion_id == discussion_id).first()
-    if not d:
+    discussion = db.query(Discussion).filter(Discussion.discussion_id == discussion_id).first()
+    if not discussion:
         raise HTTPException(status_code=404, detail="讨论不存在")
-    d.likes = (d.likes or 0) + 1
+    if not discussion.liked_by:
+        discussion.liked_by = []
+    if current_user.user_id in discussion.liked_by:
+        raise HTTPException(status_code=400, detail="已经点过赞了")
+    discussion.liked_by.append(current_user.user_id)
+    discussion.likes = len(discussion.liked_by)
     db.commit()
-    return {"likes": d.likes}
+    return {"likes": discussion.likes}
 
 
 @router.delete("/discussions/{discussion_id}")
@@ -149,7 +154,7 @@ async def get_share(
 @router.post("/discussions/{discussion_id}/replies")
 async def add_reply(
     discussion_id: str,
-    body: dict,
+    body: ReplyCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -163,7 +168,7 @@ async def add_reply(
         "reply_id": str(uuid4()),
         "user_id": current_user.user_id,
         "author": current_user.name,
-        "content": body.get("content", ""),
+        "content": body.content,
         "created_at": datetime.now().isoformat()
     }
     replies.append(reply)
