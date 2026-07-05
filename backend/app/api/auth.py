@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import User
 from ..schemas import UserCreate, UserLogin, UserResponse, TokenResponse, UserUpdate, MessageResponse
+from .. import schemas
 from ..auth import verify_password, get_password_hash, create_access_token, get_current_user
 
 router = APIRouter(prefix="/auth", tags=["认证"])
@@ -120,3 +121,70 @@ async def update_profile(
     db.commit()
     db.refresh(current_user)
     return current_user
+
+
+@router.get("/users")
+async def list_users(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """管理员获取用户列表"""
+    if current_user.role not in ['admin', 'developer']:
+        raise HTTPException(status_code=403, detail="权限不足")
+    users = db.query(User).all()
+    return [schemas.UserResponse(
+        user_id=u.user_id, name=u.name, email=u.email, role=u.role,
+        class_name=u.class_name, grade=u.grade, avatar=u.avatar, bio=u.bio,
+        is_active=u.is_active, created_at=u.created_at
+    ) for u in users]
+
+
+@router.put("/users/{user_id}/role")
+async def update_user_role(
+    user_id: str,
+    body: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """管理员修改用户角色"""
+    if current_user.role != 'admin':
+        raise HTTPException(status_code=403, detail="仅管理员可操作")
+    user = db.query(User).filter(User.user_id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    new_role = body.get("role")
+    if new_role not in ["student", "teacher", "admin", "developer"]:
+        raise HTTPException(status_code=400, detail="无效角色")
+    user.role = new_role
+    db.commit()
+    return {"message": "角色已更新", "role": new_role}
+
+
+@router.put("/users/{user_id}/status")
+async def toggle_user_status(
+    user_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """管理员启用/禁用用户"""
+    if current_user.role != 'admin':
+        raise HTTPException(status_code=403, detail="仅管理员可操作")
+    user = db.query(User).filter(User.user_id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    user.is_active = not user.is_active
+    db.commit()
+    return {"message": "状态已更新", "is_active": user.is_active}
+
+
+@router.get("/students")
+async def list_students(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """教师/管理员获取学生列表"""
+    if current_user.role not in ['teacher', 'admin', 'developer']:
+        raise HTTPException(status_code=403, detail="权限不足")
+    students = db.query(User).filter(User.role == 'student').all()
+    return [{"user_id": s.user_id, "name": s.name, "email": s.email,
+             "class_name": s.class_name, "grade": s.grade} for s in students]

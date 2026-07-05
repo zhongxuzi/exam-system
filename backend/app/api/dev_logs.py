@@ -86,3 +86,36 @@ async def delete_dev_log(
     db.delete(log)
     db.commit()
     return {"message": "删除成功"}
+
+
+@router.get("/export")
+async def export_dev_logs(
+    format: str = "markdown",
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """导出开发记录"""
+    if current_user.role not in ['developer', 'admin']:
+        raise HTTPException(status_code=403, detail="权限不足")
+
+    from ..models import DevLog
+    logs = db.query(DevLog).order_by(DevLog.created_at.desc()).all()
+
+    if format == "markdown":
+        lines = ["# 开发记录\n"]
+        for log in logs:
+            lines.append(f"## {log.module} - {log.created_at}\n")
+            lines.append(f"**描述**: {log.description}\n")
+            if log.files:
+                lines.append(f"**文件**: {', '.join(log.files)}\n")
+            lines.append("---\n")
+        content = "\n".join(lines)
+        return {"format": "markdown", "content": content}
+
+    return {"logs": [{
+        "log_id": l.log_id,
+        "module": l.module,
+        "description": l.description,
+        "files": l.files,
+        "created_at": str(l.created_at)
+    } for l in logs]}

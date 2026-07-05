@@ -147,3 +147,40 @@ async def get_study_trend(
         }
         for day, d in sorted(daily.items())
     ]
+
+
+@router.get("/report")
+async def get_learning_report(
+    days: int = 30,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """生成学习报告"""
+    from datetime import timedelta
+    since = datetime.utcnow() - timedelta(days=days)
+
+    records = db.query(ExamRecord).filter(
+        ExamRecord.user_id == current_user.user_id,
+        ExamRecord.created_at >= since
+    ).all()
+
+    wrongs = db.query(WrongQuestion).filter(
+        WrongQuestion.user_id == current_user.user_id,
+        WrongQuestion.created_at >= since
+    ).all()
+
+    total_questions = sum(r.correct_count + r.wrong_count for r in records)
+    total_correct = sum(r.correct_count for r in records)
+
+    return {
+        "period": f"最近{days}天",
+        "exam_count": len(records),
+        "avg_score": round(sum(r.score for r in records) / len(records), 1) if records else 0,
+        "max_score": max((r.score for r in records), default=0),
+        "total_questions": total_questions,
+        "total_correct": total_correct,
+        "accuracy": round(total_correct / total_questions * 100, 1) if total_questions else 0,
+        "wrong_count": len(wrongs),
+        "study_days": len(set(r.created_at.date() for r in records if r.created_at)),
+        "improvement": "进步" if len(records) >= 2 and records[-1].score > records[0].score else "稳定"
+    }

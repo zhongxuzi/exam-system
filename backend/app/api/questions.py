@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_, cast, String as SqlString
 from typing import List, Optional
 import random
+from uuid import uuid4
 
 from ..database import get_db
 from ..models import Question, User
@@ -132,3 +133,101 @@ async def delete_question(
     db.delete(question)
     db.commit()
     return {"message": "删除成功"}
+
+
+@router.post("/batch-delete")
+async def batch_delete_questions(
+    body: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """批量删除题目"""
+    if current_user.role not in ['teacher', 'admin']:
+        raise HTTPException(status_code=403, detail="权限不足")
+    ids = body.get("question_ids", [])
+    if not ids:
+        raise HTTPException(status_code=400, detail="请选择题目")
+    deleted = db.query(Question).filter(Question.question_id.in_(ids)).delete()
+    db.commit()
+    return {"message": f"已删除 {deleted} 道题目"}
+
+
+@router.post("/batch-tag")
+async def batch_update_tags(
+    body: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """批量修改标签"""
+    if current_user.role not in ['teacher', 'admin']:
+        raise HTTPException(status_code=403, detail="权限不足")
+    ids = body.get("question_ids", [])
+    tags = body.get("tags", [])
+    if not ids:
+        raise HTTPException(status_code=400, detail="请选择题目")
+    questions = db.query(Question).filter(Question.question_id.in_(ids)).all()
+    for q in questions:
+        q.tags = tags
+    db.commit()
+    return {"message": f"已更新 {len(questions)} 道题目标签"}
+
+
+@router.post("/import")
+async def import_questions(
+    body: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """批量导入题目（JSON 格式）"""
+    if current_user.role not in ['teacher', 'admin']:
+        raise HTTPException(status_code=403, detail="权限不足")
+    questions_data = body.get("questions", [])
+    imported = 0
+    for qd in questions_data:
+        q = Question(
+            question_id=str(uuid4()),
+            type=qd.get("type", "single_choice"),
+            content=qd.get("content", ""),
+            options=qd.get("options", []),
+            answer=qd.get("answer", ""),
+            analysis=qd.get("analysis", ""),
+            knowledge_points=qd.get("knowledge_points", []),
+            tags=qd.get("tags", []),
+            difficulty=qd.get("difficulty", "medium"),
+            subject=qd.get("subject", ""),
+            created_by=current_user.user_id
+        )
+        db.add(q)
+        imported += 1
+    db.commit()
+    return {"message": f"成功导入 {imported} 道题目"}
+
+
+@router.post("/random")
+async def get_random_questions(
+    body: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """随机抽题"""
+    count = body.get("count", 10)
+    difficulty = body.get("difficulty")
+    knowledge_point = body.get("knowledge_point")
+
+    query = db.query(Question)
+    if difficulty:
+        query = query.filter(Question.difficulty == difficulty)
+    all_questions = query.all()
+
+    if knowledge_point:
+        all_questions = [q for q in all_questions if q.knowledge_points and knowledge_point in q.knowledge_points]
+
+    selected = random.sample(all_questions, min(count, len(all_questions)))
+    return [{
+        "question_id": q.question_id,
+        "type": q.type,
+        "content": q.content,
+        "options": q.options,
+        "difficulty": q.difficulty,
+        "knowledge_points": q.knowledge_points
+    } for q in selected]

@@ -68,6 +68,15 @@ export default function ExamList() {
     setSelectedQids(prev => prev.includes(qid) ? prev.filter(id => id !== qid) : [...prev, qid])
   }
 
+  const randomSelect = async () => {
+    try {
+      const res = await api.post('/questions/random', { count: 5 })
+      const ids = (res.data || []).map(q => q.question_id)
+      setSelectedQids(ids)
+      toast.success(`已随机选择 ${ids.length} 道题目`)
+    } catch (e) {}
+  }
+
   const submitForm = async (e) => {
     e.preventDefault()
     if (selectedQids.length === 0) { toast.error('请至少选择一道题目'); return }
@@ -141,12 +150,20 @@ export default function ExamList() {
                 </div>
               </div>
               {exam.status === 'published' ? (
+                <div className="flex gap-2">
                 <Link
                   to={`/exams/${exam.exam_id}`}
-                  className="flex items-center justify-center gap-2 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+                  className="flex-1 flex items-center justify-center gap-2 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
                 >
                   <FiPlayCircle className="w-4 h-4" /> 开始考试
                 </Link>
+                <Link
+                  to={`/exams/${exam.exam_id}?mode=practice`}
+                  className="flex items-center justify-center gap-2 py-2 px-3 border border-primary-300 text-primary-600 rounded-lg hover:bg-primary-50 transition-colors text-sm"
+                >
+                  练习
+                </Link>
+                </div>
               ) : (
                 <div className="flex items-center justify-center gap-2 py-2 bg-gray-100 text-gray-400 rounded-lg cursor-not-allowed">
                   <FiPlayCircle className="w-4 h-4" />
@@ -189,7 +206,10 @@ export default function ExamList() {
                 </div>
               </div>
               <div>
-                <label className="block text-sm text-gray-700 mb-2">选择题目 * (已选 {selectedQids.length} 题)</label>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-sm text-gray-700">选择题目 * (已选 {selectedQids.length} 题)</label>
+                  <button type="button" onClick={randomSelect} className="text-sm text-primary-600 hover:text-primary-700">随机抽题</button>
+                </div>
                 {allQuestions.length === 0 ? (
                   <p className="text-sm text-gray-400">暂无可用题目，请先在题库中添加</p>
                 ) : (

@@ -41,6 +41,11 @@ export default function Social() {
   const [targetId, setTargetId] = useState('')
   const [sharing, setSharing] = useState(false)
 
+  const [replyTo, setReplyTo] = useState(null)
+  const [replyContent, setReplyContent] = useState('')
+  const [repliesMap, setRepliesMap] = useState({})
+  const [replyLoading, setReplyLoading] = useState(false)
+
   useEffect(() => {
     if (activeTab === 'discussions') {
       loadDiscussions()
@@ -96,6 +101,36 @@ export default function Social() {
     } catch (e) {
       // 拦截器已处理
     }
+  }
+
+  const loadReplies = async (id) => {
+    if (repliesMap[id]) {
+      setReplyTo(replyTo === id ? null : id)
+      return
+    }
+    try {
+      const res = await api.get(`/social/discussions/${id}/replies`)
+      setRepliesMap(prev => ({ ...prev, [id]: Array.isArray(res.data) ? res.data : [] }))
+      setReplyTo(id)
+    } catch (e) {}
+  }
+
+  const submitReply = async (id) => {
+    if (!replyContent.trim()) {
+      toast.error('请输入回复内容')
+      return
+    }
+    setReplyLoading(true)
+    try {
+      await api.post(`/social/discussions/${id}/replies`, { content: replyContent.trim() })
+      toast.success('回复成功')
+      setReplyContent('')
+      const res = await api.get(`/social/discussions/${id}/replies`)
+      setRepliesMap(prev => ({ ...prev, [id]: Array.isArray(res.data) ? res.data : [] }))
+      setDiscussions(prev => prev.map(d =>
+        d.discussion_id === id ? { ...d, replies: (d.replies || 0) + 1 } : d
+      ))
+    } catch (e) {} finally { setReplyLoading(false) }
   }
 
   const handleDelete = async (id) => {
@@ -272,11 +307,56 @@ export default function Social() {
                         >
                           <FiHeart className="w-4 h-4" /> {d.likes || 0}
                         </button>
-                        <span className="flex items-center gap-1">
+                        <button
+                          onClick={() => loadReplies(d.discussion_id)}
+                          className="flex items-center gap-1 hover:text-primary-600 transition-colors"
+                        >
                           <FiMessageCircle className="w-4 h-4" /> {d.replies || 0}
-                        </span>
+                        </button>
                       </div>
                     </div>
+
+                    {replyTo === d.discussion_id && (
+                      <div className="mt-4 pt-4 border-t border-gray-100 space-y-3">
+                        {(repliesMap[d.discussion_id] || []).length > 0 ? (
+                          <div className="space-y-2">
+                            {repliesMap[d.discussion_id].map((r, ri) => (
+                              <div key={r.reply_id || ri} className="flex gap-3 text-sm">
+                                <div className="w-7 h-7 bg-gray-100 rounded-full flex items-center justify-center text-xs text-gray-500 flex-shrink-0">
+                                  {(r.author || 'U').charAt(0)}
+                                </div>
+                                <div className="flex-1">
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-medium text-gray-700">{r.author || `用户#${r.user_id}`}</span>
+                                    <span className="text-gray-400 text-xs">{formatDate(r.created_at)}</span>
+                                  </div>
+                                  <p className="text-gray-600 mt-1 whitespace-pre-wrap">{r.content}</p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-gray-400">暂无回复</p>
+                        )}
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={replyContent}
+                            onChange={(e) => setReplyContent(e.target.value)}
+                            placeholder="写下你的回复..."
+                            className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none text-sm"
+                            onKeyDown={(e) => { if (e.key === 'Enter') submitReply(d.discussion_id) }}
+                          />
+                          <button
+                            onClick={() => submitReply(d.discussion_id)}
+                            disabled={replyLoading}
+                            className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm disabled:opacity-50"
+                          >
+                            {replyLoading ? '发送中...' : '回复'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </motion.div>
                 )
               })}

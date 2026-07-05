@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel
+import random
 
 from ..database import get_db
 from ..models import Question, WrongQuestion, User
@@ -89,3 +90,47 @@ async def get_questions_by_knowledge_point(
         }
         for q in matched
     ]
+
+
+@router.get("/recommend")
+async def recommend_questions(
+    limit: int = 10,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """基于薄弱知识点推荐题目"""
+    # 获取用户错题涉及的知识点
+    wrongs = db.query(WrongQuestion).filter(WrongQuestion.user_id == current_user.user_id).all()
+    wrong_qids = {w.question_id for w in wrongs}
+    wrong_questions = db.query(Question).filter(Question.question_id.in_(wrong_qids)).all() if wrong_qids else []
+
+    weak_kps = {}
+    for q in wrong_questions:
+        if q.knowledge_points:
+            for kp in q.knowledge_points:
+                weak_kps[kp] = weak_kps.get(kp, 0) + 1
+
+    if not weak_kps:
+        # 没有错题，推荐新题
+        questions = db.query(Question).limit(limit).all()
+    else:
+        # 优先推荐薄弱知识点的题目
+        sorted_kps = sorted(weak_kps.items(), key=lambda x: -x[1])
+        target_kps = [kp for kp, _ in sorted_kps[:3]]
+
+        all_questions = db.query(Question).all()
+        recommended = [q for q in all_questions
+                      if q.knowledge_points and any(kp in q.knowledge_points for kp in target_kps)
+                      and q.question_id not in wrong_qids]
+
+        questions = random.sample(recommended, min(limit, len(recommended)))
+
+    return [{
+        "question_id": q.question_id,
+        "type": q.type,
+        "content": q.content,
+        "options": q.options,
+        "difficulty": q.difficulty,
+        "knowledge_points": q.knowledge_points,
+        "reason": "薄弱知识点强化" if weak_kps else "新题推荐"
+    } for q in questions]

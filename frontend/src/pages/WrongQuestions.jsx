@@ -30,6 +30,10 @@ export default function WrongQuestions() {
   const [editing, setEditing] = useState(null)
   const [filterType, setFilterType] = useState('')
   const [filterDifficulty, setFilterDifficulty] = useState('')
+  const [retryMode, setRetryMode] = useState(false)
+  const [retryQuestions, setRetryQuestions] = useState([])
+  const [retryAnswers, setRetryAnswers] = useState({})
+  const [retryLoading, setRetryLoading] = useState(false)
 
   useEffect(() => {
     load()
@@ -88,6 +92,16 @@ export default function WrongQuestions() {
     } catch (e) {}
   }
 
+  const startRetry = async () => {
+    setRetryLoading(true)
+    try {
+      const res = await api.post('/wrong-questions/retry', { count: 5 })
+      setRetryQuestions(res.data?.questions || [])
+      setRetryAnswers({})
+      setRetryMode(true)
+    } catch (e) {} finally { setRetryLoading(false) }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -97,6 +111,12 @@ export default function WrongQuestions() {
           className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm"
         >
           打印错题
+        </button>
+        <button
+          onClick={startRetry}
+          className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm"
+        >
+          错题重练
         </button>
       </div>
 

@@ -2,6 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from pydantic import BaseModel
+from uuid import uuid4
+from datetime import datetime
 
 from ..database import get_db
 from ..models import User, Discussion, Share
@@ -142,3 +144,71 @@ async def get_share(
     if not share:
         raise HTTPException(status_code=404, detail="分享链接不存在或已失效")
     return share
+
+
+@router.post("/discussions/{discussion_id}/replies")
+async def add_reply(
+    discussion_id: str,
+    body: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """添加讨论回复"""
+    from ..models import Discussion
+    discussion = db.query(Discussion).filter(Discussion.discussion_id == discussion_id).first()
+    if not discussion:
+        raise HTTPException(status_code=404, detail="讨论不存在")
+    replies = discussion.replies or []
+    reply = {
+        "reply_id": str(uuid4()),
+        "user_id": current_user.user_id,
+        "author": current_user.name,
+        "content": body.get("content", ""),
+        "created_at": datetime.now().isoformat()
+    }
+    replies.append(reply)
+    discussion.replies = replies
+    db.commit()
+    return reply
+
+
+@router.get("/discussions/{discussion_id}/detail")
+async def get_discussion_detail(
+    discussion_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """获取讨论详情（含回复）"""
+    from ..models import Discussion
+    discussion = db.query(Discussion).filter(Discussion.discussion_id == discussion_id).first()
+    if not discussion:
+        raise HTTPException(status_code=404, detail="讨论不存在")
+    return {
+        "discussion_id": discussion.discussion_id,
+        "title": discussion.title,
+        "content": discussion.content,
+        "author": discussion.author,
+        "tags": discussion.tags,
+        "likes": discussion.likes,
+        "replies": discussion.replies or [],
+        "created_at": str(discussion.created_at)
+    }
+
+
+@router.post("/share/generate")
+async def generate_share_link(
+    body: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """生成分享链接"""
+    share_type = body.get("type", "question")
+    target_id = body.get("target_id", "")
+    share_id = str(uuid4())[:8]
+    return {
+        "share_id": share_id,
+        "type": share_type,
+        "target_id": target_id,
+        "url": f"/share/{share_id}",
+        "created_by": current_user.user_id
+    }

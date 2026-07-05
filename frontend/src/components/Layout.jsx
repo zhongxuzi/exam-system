@@ -6,7 +6,7 @@ import {
   FiHome, FiBook, FiFileText, FiHeart, FiXCircle,
   FiCalendar, FiMessageSquare, FiUser, FiLogOut,
   FiMenu, FiX, FiChevronDown, FiBarChart2, FiMessageCircle,
-  FiMap, FiShare2, FiCode
+  FiMap, FiShare2, FiCode, FiAward, FiUsers
 } from 'react-icons/fi'
 
 const allNavItems = [
@@ -21,6 +21,9 @@ const allNavItems = [
   { path: '/knowledge-points', icon: FiMap, label: '知识点', roles: ['*'] },
   { path: '/comments', icon: FiMessageCircle, label: '教师批注', roles: ['*'] },
   { path: '/social', icon: FiShare2, label: '学习社区', roles: ['*'] },
+  { path: '/ranking', icon: FiAward, label: '成绩排名', roles: ['*'] },
+  { path: '/report', icon: FiFileText, label: '学习报告', roles: ['*'] },
+  { path: '/admin/users', icon: FiUsers, label: '用户管理', roles: ['admin', 'developer'] },
   { path: '/dev-logs', icon: FiCode, label: '开发记录', roles: ['*'] },
 ]
 

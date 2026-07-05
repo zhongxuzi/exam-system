@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import datetime
+import random
 
 from ..database import get_db
 from ..models import WrongQuestion, Question, User
@@ -136,3 +137,36 @@ async def remove_wrong_question(
     db.delete(wq)
     db.commit()
     return {"message": "删除成功"}
+
+
+@router.post("/retry")
+async def retry_wrong_questions(
+    body: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """错题重练模式"""
+    count = body.get("count", 5)
+    wrongs = db.query(WrongQuestion).filter(WrongQuestion.user_id == current_user.user_id).all()
+    if not wrongs:
+        return {"questions": [], "message": "没有错题"}
+
+    selected = random.sample(wrongs, min(count, len(wrongs)))
+    questions = []
+    for w in selected:
+        q = db.query(Question).filter(Question.question_id == w.question_id).first()
+        if q:
+            questions.append({
+                "wrong_question_id": w.wrong_question_id,
+                "question_id": q.question_id,
+                "type": q.type,
+                "content": q.content,
+                "options": q.options,
+                "previous_answer": w.user_answer,
+                "correct_answer": w.correct_answer,
+                "notes": w.notes
+            })
+            w.retry_count = (w.retry_count or 0) + 1
+            w.last_retried_at = datetime.now()
+    db.commit()
+    return {"questions": questions}
