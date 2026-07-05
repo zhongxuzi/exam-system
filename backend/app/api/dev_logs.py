@@ -61,33 +61,6 @@ async def create_dev_log(
     return _to_response(log, {current_user.user_id: current_user})
 
 
-@router.get("/{log_id}", response_model=DevLogResponse)
-async def get_dev_log(
-    log_id: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    log = db.query(DevLog).filter(DevLog.log_id == log_id).first()
-    if not log:
-        raise HTTPException(status_code=404, detail="记录不存在")
-    author = db.query(User).filter(User.user_id == log.user_id).first()
-    return _to_response(log, {log.user_id: author} if author else {})
-
-
-@router.delete("/{log_id}")
-async def delete_dev_log(
-    log_id: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("developer", "admin"))
-):
-    log = db.query(DevLog).filter(DevLog.log_id == log_id).first()
-    if not log:
-        raise HTTPException(status_code=404, detail="记录不存在")
-    db.delete(log)
-    db.commit()
-    return {"message": "删除成功"}
-
-
 @router.get("/export")
 async def export_dev_logs(
     format: str = "markdown",
@@ -119,3 +92,30 @@ async def export_dev_logs(
         "files": l.files,
         "created_at": str(l.created_at)
     } for l in logs]}
+
+
+@router.get("/{log_id}", response_model=DevLogResponse)
+async def get_dev_log(
+    log_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    log = db.query(DevLog).filter(DevLog.log_id == log_id).first()
+    if not log:
+        raise HTTPException(status_code=404, detail="记录不存在")
+    author = db.query(User).filter(User.user_id == log.user_id).first()
+    return _to_response(log, {log.user_id: author} if author else {})
+
+
+@router.delete("/{log_id}")
+async def delete_dev_log(
+    log_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("developer", "admin"))
+):
+    log = db.query(DevLog).filter(DevLog.log_id == log_id).first()
+    if not log:
+        raise HTTPException(status_code=404, detail="记录不存在")
+    db.delete(log)
+    db.commit()
+    return {"message": "删除成功"}

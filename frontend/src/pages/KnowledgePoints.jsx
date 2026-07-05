@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { FiMap, FiSearch, FiBookOpen, FiX, FiActivity } from 'react-icons/fi'
+import { FiMap, FiSearch, FiBookOpen, FiX, FiActivity, FiZap } from 'react-icons/fi'
 import toast from 'react-hot-toast'
 import api from '../services/api'
 import LoadingSpinner from '../components/LoadingSpinner'
@@ -22,6 +22,7 @@ export default function KnowledgePoints() {
   const [selected, setSelected] = useState(null)
   const [questions, setQuestions] = useState([])
   const [questionsLoading, setQuestionsLoading] = useState(false)
+  const [recommendations, setRecommendations] = useState([])
 
   useEffect(() => {
     loadData()
@@ -60,6 +61,13 @@ export default function KnowledgePoints() {
   const closeModal = () => {
     setSelected(null)
     setQuestions([])
+  }
+
+  const loadRecommend = async () => {
+    try {
+      const res = await api.get('/knowledge-points/recommend')
+      setRecommendations(res.data || [])
+    } catch (e) {}
   }
 
   const filtered = points.filter(kp => {
@@ -281,6 +289,34 @@ export default function KnowledgePoints() {
           )}
         </>
       )}
+
+      {/* 智能推荐 */}
+      <div className="bg-white rounded-xl p-6 shadow-sm">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-semibold flex items-center gap-2">
+            <FiZap className="w-5 h-5 text-yellow-500" /> 智能推荐
+          </h2>
+          <button
+            onClick={loadRecommend}
+            className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm"
+          >
+            获取推荐
+          </button>
+        </div>
+        {recommendations.length === 0 ? (
+          <p className="text-gray-400 text-center py-4">点击"获取推荐"查看为你推荐的知识点</p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {recommendations.map((rec, i) => (
+              <div key={i} className="p-4 bg-primary-50 rounded-lg border border-primary-100">
+                <h3 className="font-medium text-gray-900">{rec.name || rec.topic || rec.title || '推荐知识点'}</h3>
+                {rec.reason && <p className="text-sm text-gray-500 mt-1">{rec.reason}</p>}
+                {rec.question_count != null && <p className="text-xs text-gray-400 mt-2">{rec.question_count} 道相关题目</p>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* 题目详情弹窗 */}
       <AnimatePresence>

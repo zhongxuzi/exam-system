@@ -57,7 +57,14 @@ export default function Comments() {
       if (filter !== 'all') params.type = filter
       if (keyword) params.keyword = keyword
       const res = await api.get('/comments', { params })
-      setComments(Array.isArray(res.data) ? res.data : [])
+      const data = Array.isArray(res.data) ? res.data : []
+      setComments(data)
+      // 标记所有未读批注为已读
+      data.forEach(c => {
+        if (!c.is_read) {
+          api.put(`/comments/${c.comment_id}/read`).catch(() => {})
+        }
+      })
     } catch (e) {
       // handled
     } finally {

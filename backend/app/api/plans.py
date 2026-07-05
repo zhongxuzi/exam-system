@@ -59,6 +59,32 @@ async def create_plan(
     return plan
 
 
+@router.get("/calendar")
+async def get_calendar_data(
+    month: str = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """获取日历视图数据"""
+    plans = db.query(StudyPlan).filter(StudyPlan.user_id == current_user.user_id).all()
+    calendar = {}
+    for p in plans:
+        tasks = p.tasks or []
+        total = len(tasks)
+        completed = sum(1 for t in tasks if t.get("completed"))
+        date_key = str(p.start_date)[:10] if p.start_date else str(p.created_at)[:10]
+        if date_key not in calendar:
+            calendar[date_key] = []
+        calendar[date_key].append({
+            "plan_id": p.plan_id,
+            "title": p.title,
+            "progress": round(completed / total * 100) if total > 0 else 0,
+            "total_tasks": total,
+            "completed_tasks": completed
+        })
+    return calendar
+
+
 @router.get("/{plan_id}", response_model=PlanResponse)
 async def get_plan(
     plan_id: str,
@@ -134,29 +160,3 @@ async def set_reminder(
     plan.reminder_enabled = body.enabled
     db.commit()
     return {"message": "提醒已设置", "reminder_time": plan.reminder_time}
-
-
-@router.get("/calendar")
-async def get_calendar_data(
-    month: str = None,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """获取日历视图数据"""
-    plans = db.query(StudyPlan).filter(StudyPlan.user_id == current_user.user_id).all()
-    calendar = {}
-    for p in plans:
-        tasks = p.tasks or []
-        total = len(tasks)
-        completed = sum(1 for t in tasks if t.get("completed"))
-        date_key = str(p.start_date)[:10] if p.start_date else str(p.created_at)[:10]
-        if date_key not in calendar:
-            calendar[date_key] = []
-        calendar[date_key].append({
-            "plan_id": p.plan_id,
-            "title": p.title,
-            "progress": round(completed / total * 100) if total > 0 else 0,
-            "total_tasks": total,
-            "completed_tasks": completed
-        })
-    return calendar

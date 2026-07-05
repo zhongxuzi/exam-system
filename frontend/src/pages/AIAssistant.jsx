@@ -11,6 +11,7 @@ export default function AIAssistant() {
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
   const [loadingConvs, setLoadingConvs] = useState(false)
+  const [mode, setMode] = useState('chat') // chat | generate | diagnose
 
   const scrollRef = useRef(null)
 
@@ -62,16 +63,39 @@ export default function AIAssistant() {
     setMessages(prev => [...prev, userMsg])
     setInput('')
     try {
-      const res = await api.post('/ai/chat', {
-        message: text,
-        conversation_id: currentId || undefined
-      })
-      const { conversation_id, reply, created_at } = res.data
-      setMessages(prev => [...prev, { role: 'assistant', content: reply, created_at }])
-      if (!currentId && conversation_id) {
-        setCurrentId(conversation_id)
-        loadConversations()
+      let reply = ''
+      if (mode === 'chat') {
+        const res = await api.post('/ai/chat', {
+          message: text,
+          conversation_id: currentId || undefined
+        })
+        const data = res.data
+        reply = data.reply
+        if (!currentId && data.conversation_id) {
+          setCurrentId(data.conversation_id)
+          loadConversations()
+        }
+      } else if (mode === 'generate') {
+        const res = await api.post('/ai/generate-questions', {
+          topic: text,
+          count: 5,
+          type: 'single_choice'
+        })
+        const questions = res.data?.questions || res.data || []
+        if (Array.isArray(questions) && questions.length > 0) {
+          reply = questions.map((q, i) =>
+            `题目${i + 1}：${q.content || q.title || JSON.stringify(q)}${q.answer ? '\n答案：' + q.answer : ''}${q.analysis ? '\n解析：' + q.analysis : ''}`
+          ).join('\n\n')
+        } else {
+          reply = typeof res.data === 'string' ? res.data : JSON.stringify(res.data)
+        }
+      } else if (mode === 'diagnose') {
+        const res = await api.post('/ai/analyze-wrong-questions', {
+          message: text
+        })
+        reply = res.data?.analysis || res.data?.reply || (typeof res.data === 'string' ? res.data : JSON.stringify(res.data))
       }
+      setMessages(prev => [...prev, { role: 'assistant', content: reply, created_at: new Date().toISOString() }])
     } catch (e) {
       setMessages(prev => prev.slice(0, -1))
       toast.error('发送失败，请重试')
@@ -164,21 +188,28 @@ export default function AIAssistant() {
           )}
         </div>
 
-        <form onSubmit={send} className="border-t border-gray-100 p-3 flex gap-2">
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="输入你的问题..."
-            disabled={sending}
-            className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none disabled:bg-gray-50"
-          />
-          <button
-            type="submit"
-            disabled={sending || !input.trim()}
-            className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 flex items-center gap-1"
-          >
-            <FiSend className="w-4 h-4" /> 发送
-          </button>
+        <form onSubmit={send} className="border-t border-gray-100 p-3">
+          <div className="flex gap-2 mb-3">
+            <button type="button" onClick={() => setMode('chat')} className={`px-3 py-1 rounded-lg text-sm ${mode === 'chat' ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-600'}`}>对话</button>
+            <button type="button" onClick={() => setMode('generate')} className={`px-3 py-1 rounded-lg text-sm ${mode === 'generate' ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-600'}`}>AI出题</button>
+            <button type="button" onClick={() => setMode('diagnose')} className={`px-3 py-1 rounded-lg text-sm ${mode === 'diagnose' ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-600'}`}>错题诊断</button>
+          </div>
+          <div className="flex gap-2">
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={mode === 'chat' ? '问我任何学习问题...' : mode === 'generate' ? '输入题目主题，如：Python基础...' : '输入错题知识点...'}
+              disabled={sending}
+              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none disabled:bg-gray-50"
+            />
+            <button
+              type="submit"
+              disabled={sending || !input.trim()}
+              className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 flex items-center gap-1"
+            >
+              <FiSend className="w-4 h-4" /> 发送
+            </button>
+          </div>
         </form>
       </section>
     </div>

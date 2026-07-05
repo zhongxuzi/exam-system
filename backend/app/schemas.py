@@ -218,6 +218,7 @@ class CommentResponse(BaseModel):
     teacher_id: Optional[str] = None
     content: str
     type: Optional[str] = "general"
+    is_read: Optional[bool] = False
     teacher_name: Optional[str] = None
     student_name: Optional[str] = None
     created_at: datetime

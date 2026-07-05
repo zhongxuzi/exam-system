@@ -151,6 +151,20 @@ async def get_share(
     return share
 
 
+@router.get("/discussions/{discussion_id}/replies")
+async def get_replies(
+    discussion_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """获取讨论回复列表"""
+    discussion = db.query(Discussion).filter(Discussion.discussion_id == discussion_id).first()
+    if not discussion:
+        raise HTTPException(status_code=404, detail="讨论不存在")
+    replies = discussion.replies if isinstance(discussion.replies, list) else []
+    return replies
+
+
 @router.post("/discussions/{discussion_id}/replies")
 async def add_reply(
     discussion_id: str,

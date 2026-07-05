@@ -21,6 +21,7 @@ def _to_response(c: Comment, users: dict):
         "teacher_id": c.teacher_id,
         "content": c.content,
         "type": c.type or "general",
+        "is_read": c.is_read if c.is_read is not None else False,
         "teacher_name": teacher.name if teacher else None,
         "student_name": student.name if student else None,
         "created_at": c.created_at,
