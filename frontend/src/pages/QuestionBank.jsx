@@ -9,9 +9,10 @@ import { useAuthStore } from '../stores/authStore'
 import LoadingSpinner from '../components/LoadingSpinner'
 import EmptyState from '../components/EmptyState'
 
-const typeLabel = {
+const typeMap = {
   single_choice: '单选题',
   multiple_choice: '多选题',
+  fill_blank: '填空题',
   text: '主观题',
   code: '编程题'
 }
@@ -217,6 +218,7 @@ export default function QuestionBank() {
           <option value="">全部题型</option>
           <option value="single_choice">单选题</option>
           <option value="multiple_choice">多选题</option>
+          <option value="fill_blank">填空题</option>
           <option value="text">主观题</option>
           <option value="code">编程题</option>
         </select>
@@ -337,6 +339,7 @@ export default function QuestionBank() {
                   >
                     <option value="single_choice">单选题</option>
                     <option value="multiple_choice">多选题</option>
+                    <option value="fill_blank">填空题</option>
                     <option value="text">主观题</option>
                     <option value="code">编程题</option>
                   </select>

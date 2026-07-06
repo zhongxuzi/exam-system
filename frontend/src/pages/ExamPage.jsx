@@ -8,6 +8,7 @@ import toast from 'react-hot-toast'
 const typeLabel = {
   single_choice: '单选题',
   multiple_choice: '多选题',
+  fill_blank: '填空题',
   text: '主观题',
   code: '编程题'
 }
@@ -260,6 +261,19 @@ export default function ExamPage() {
                   placeholder="请输入代码..."
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none font-mono text-sm"
                 />
+              </div>
+            )}
+
+            {q.type === 'fill_blank' && (
+              <div className="ml-6">
+                <input
+                  type="text"
+                  value={answers[q.question_id] || ''}
+                  onChange={(e) => setText(q.question_id, e.target.value)}
+                  placeholder="请输入答案...（多个空用 | 分隔）"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
+                />
+                <p className="text-xs text-gray-400 mt-1">多个答案用竖线 | 分隔</p>
               </div>
             )}
 

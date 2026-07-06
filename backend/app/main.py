@@ -12,7 +12,7 @@ from .rate_limit import rate_limit_middleware
 from .auth import get_current_user
 from .api import (
     auth, questions, favorites, wrong_questions, exams, plans,
-    ai, stats, comments, knowledge_points, social, dev_logs
+    ai, stats, comments, knowledge_points, social, dev_logs, export
 )
 
 # 配置日志
@@ -93,6 +93,7 @@ routers = [
     auth.router, questions.router, favorites.router, wrong_questions.router,
     exams.router, plans.router, ai.router, stats.router, comments.router,
     knowledge_points.router, social.router, dev_logs.router,
+    export.router,
 ]
 for r in routers:
     app.include_router(r)

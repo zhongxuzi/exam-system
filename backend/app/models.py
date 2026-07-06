@@ -34,7 +34,7 @@ class Question(Base):
     __tablename__ = "questions"
 
     question_id = Column(String(36), primary_key=True, default=generate_uuid)
-    type = Column(Enum('single_choice', 'multiple_choice', 'text', 'code'), nullable=False, index=True)
+    type = Column(Enum('single_choice', 'multiple_choice', 'fill_blank', 'text', 'code'), nullable=False, index=True)
     content = Column(Text, nullable=False)
     options = Column(JSON)
     answer = Column(Text, nullable=False)

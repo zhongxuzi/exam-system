@@ -56,7 +56,7 @@ class TokenResponse(BaseModel):
 
 # ==================== 题目 ====================
 class QuestionCreate(BaseModel):
-    type: Literal["single_choice", "multiple_choice", "text", "code"]
+    type: Literal["single_choice", "multiple_choice", "fill_blank", "text", "code"]
     content: str
     options: Optional[List[str]] = None
     answer: str

@@ -223,6 +223,11 @@ async def submit_exam(
 
         if question.type in ('single_choice', 'multiple_choice'):
             is_correct = _normalize_answer(user_ans) == _normalize_answer(question.answer)
+        elif question.type == 'fill_blank':
+            # 填空题：忽略首尾空格和大小写，支持多个空用|分隔
+            user_parts = [p.strip().lower() for p in str(user_ans).split('|')]
+            answer_parts = [p.strip().lower() for p in str(question.answer).split('|')]
+            is_correct = user_parts == answer_parts
         else:
             # 主观题：简单包含匹配（后续可由老师批阅）
             is_correct = str(user_ans).strip().lower() == str(question.answer).strip().lower()
