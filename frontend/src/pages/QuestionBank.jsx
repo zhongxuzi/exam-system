@@ -9,7 +9,7 @@ import { useAuthStore } from '../stores/authStore'
 import LoadingSpinner from '../components/LoadingSpinner'
 import EmptyState from '../components/EmptyState'
 
-const typeMap = {
+const typeLabel = {
   single_choice: '单选题',
   multiple_choice: '多选题',
   fill_blank: '填空题',
