@@ -22,6 +22,7 @@ import DevLogs from './pages/DevLogs'
 import AdminUsers from './pages/AdminUsers'
 import Ranking from './pages/Ranking'
 import Report from './pages/Report'
+import AIConfig from './pages/AIConfig'
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated, isChecking, token } = useAuthStore()
@@ -98,6 +99,7 @@ function App() {
           <Route path="admin/users" element={<AdminUsers />} />
           <Route path="ranking" element={<Ranking />} />
           <Route path="report" element={<Report />} />
+          <Route path="ai-config" element={<AIConfig />} />
           <Route path="profile" element={<Profile />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

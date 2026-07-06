@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import cast, String as SqlString, or_
 from datetime import datetime
+import json
 
 from ..database import get_db
 from ..models import AIGeneration, AIConversation, Question, WrongQuestion, User
@@ -10,11 +11,12 @@ from ..schemas import (
     AIGenerateExamRequest, AIGenerateAnalysisRequest
 )
 from ..auth import get_current_user
+from ..ai_service import get_user_ai_client, parse_ai_questions
 
 router = APIRouter(prefix="/ai", tags=["AI 功能"])
 
 
-# ==================== 模拟 AI 响应生成器（可替换为真实 OpenAI 调用） ====================
+# ==================== Fallback Mock（未配置 API Key 时使用） ====================
 
 def _mock_generate_question(kp: str, type_: str, difficulty: str, idx: int):
     if type_ == "single_choice":
@@ -23,43 +25,18 @@ def _mock_generate_question(kp: str, type_: str, difficulty: str, idx: int):
             "content": f"【{difficulty}】关于「{kp}」的单选题 {idx+1}：以下哪项描述正确？",
             "options": [f"关于{kp}的说法A", f"关于{kp}的说法B", f"关于{kp}的说法C", f"关于{kp}的说法D"],
             "answer": "A",
-            "analysis": f"本题考查 {kp} 的核心概念，选项 A 是正确答案。",
+            "analysis": f"本题考查 {kp} 的核心概念。",
             "knowledge_points": [kp],
             "difficulty": difficulty,
         }
-    elif type_ == "multiple_choice":
-        return {
-            "type": "multiple_choice",
-            "content": f"【{difficulty}】关于「{kp}」的多选题 {idx+1}：以下哪些说法是正确的？",
-            "options": [f"关于{kp}的说法A", f"关于{kp}的说法B", f"关于{kp}的说法C", f"关于{kp}的说法D"],
-            "answer": "A,B",
-            "analysis": f"本题考查 {kp} 的综合应用，A 和 B 都是正确的。",
-            "knowledge_points": [kp],
-            "difficulty": difficulty,
-        }
-    else:
-        return {
-            "type": "text",
-            "content": f"【{difficulty}】请简述 {kp} 的主要内容和应用。",
-            "answer": f"{kp} 的核心概念包括...（此处为参考答案）",
-            "analysis": f"回答本题需要掌握 {kp} 的基本理论和应用场景。",
-            "knowledge_points": [kp],
-            "difficulty": difficulty,
-        }
-
-
-def _mock_chat_reply(message: str) -> str:
-    keywords = {
-        "数学": "数学学习需要多做题、多总结。建议从基础概念开始，逐步深入。",
-        "英语": "英语学习重在积累。每天坚持阅读、听力、口语练习效果最佳。",
-        "物理": "物理学习要理解概念，多做实验，把公式和实际现象联系起来。",
-        "考试": "考试前要合理规划复习时间，重点复习错题和薄弱知识点。",
-        "错题": "整理错题本非常重要，定期回顾并分析错误原因，避免重复犯错。",
+    return {
+        "type": type_,
+        "content": f"【{difficulty}】请简述 {kp} 的主要内容。",
+        "answer": f"{kp} 的核心概念...",
+        "analysis": f"回答本题需要掌握 {kp}。",
+        "knowledge_points": [kp],
+        "difficulty": difficulty,
     }
-    for k, v in keywords.items():
-        if k in message:
-            return v
-    return f"关于「{message}」，我建议你：\n1. 先理解基本概念\n2. 多做相关练习\n3. 遇到不懂的问题及时求助\n\n如需进一步帮助，请告诉我具体的学习难点。"
 
 
 # ==================== API 端点 ====================
@@ -70,16 +47,73 @@ async def generate_questions(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """AI 生成题目"""
+    """AI 生成题目 - 使用真实 AI API"""
     if request.count <= 0 or request.count > 50:
         raise HTTPException(status_code=400, detail="题目数量应在 1-50 之间")
 
-    generated = [
-        _mock_generate_question(request.knowledge_point, request.type, request.difficulty, i)
-        for i in range(request.count)
-    ]
+    kp = request.knowledge_point or request.topic or "通用"
+    client = get_user_ai_client(db, current_user.user_id)
+    generated = []
+    model_used = "mock-ai"
+    tokens_used = 0
 
-    # 保存到题库
+    if client:
+        # 使用真实 AI
+        type_desc = {
+            "single_choice": "单选题（4个选项，答案为A/B/C/D）",
+            "multiple_choice": "多选题（4个选项，答案用逗号分隔如'A,C'）",
+            "fill_blank": "填空题（多个空用|分隔答案）",
+            "text": "简答题",
+            "code": "编程题"
+        }.get(request.type, "单选题")
+
+        prompt = f"""你是一位专业的出题老师。请生成 {request.count} 道关于「{kp}」的 {type_desc}，难度为 {request.difficulty}。
+
+要求：
+1. 严格返回 JSON 数组格式（不要加任何解释文字）
+2. 每道题包含字段：content（题目内容）、options（选项数组，仅选择题）、answer（答案）、analysis（解析）
+3. 题目质量要高，考查真实的知识点
+
+示例格式（返回一个JSON数组）：
+[
+  {{"content": "题目内容", "options": ["A. xxx", "B. xxx", "C. xxx", "D. xxx"], "answer": "A", "analysis": "解析"}}
+]
+
+请直接返回 JSON 数组，共 {request.count} 道题。"""
+
+        try:
+            result = await client.chat(
+                messages=[
+                    {"role": "system", "content": "你是专业教育出题助手，严格按JSON格式返回。"},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.8,
+                max_tokens=3000,
+                response_format='json' if request.count <= 10 else None
+            )
+            model_used = client.model
+            tokens_used = result['tokens']
+            parsed = parse_ai_questions(result['content'])
+            for item in parsed[:request.count]:
+                generated.append({
+                    "type": request.type,
+                    "content": item.get("content", ""),
+                    "options": item.get("options") if request.type in ("single_choice", "multiple_choice") else None,
+                    "answer": str(item.get("answer", "")),
+                    "analysis": item.get("analysis", ""),
+                    "knowledge_points": [kp],
+                    "difficulty": request.difficulty,
+                })
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"AI 服务调用失败：{str(e)}")
+
+    if not generated:
+        # 未配置 AI 或调用失败，使用 Mock 保底
+        generated = [
+            _mock_generate_question(kp, request.type, request.difficulty, i)
+            for i in range(request.count)
+        ]
+
     saved_ids = []
     if request.save_to_bank and current_user.role in ("teacher", "admin"):
         for q_data in generated:
@@ -101,10 +135,10 @@ async def generate_questions(
     generation = AIGeneration(
         user_id=current_user.user_id,
         type="question",
-        prompt=f"生成 {request.count} 道 {request.knowledge_point} {request.difficulty} 难度 {request.type} 题目",
+        prompt=f"生成 {request.count} 道 {kp} 题目",
         result=generated,
-        model="mock-ai",
-        tokens_used=len(generated) * 100
+        model=model_used,
+        tokens_used=tokens_used
     )
     db.add(generation)
     db.commit()
@@ -114,6 +148,8 @@ async def generate_questions(
         "questions": generated,
         "generation_id": generation.generation_id,
         "saved_ids": saved_ids,
+        "model": model_used,
+        "is_real_ai": bool(client),
     }
 
 
@@ -123,7 +159,7 @@ async def ai_chat(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """AI 学习助手对话"""
+    """AI 学习助手对话 - 使用真实 AI API"""
     if not request.message or not request.message.strip():
         raise HTTPException(status_code=400, detail="消息内容不能为空")
 
@@ -144,7 +180,30 @@ async def ai_chat(
         "timestamp": datetime.utcnow().isoformat()
     })
 
-    reply = _mock_chat_reply(request.message)
+    client = get_user_ai_client(db, current_user.user_id)
+    reply = ""
+    model_used = "mock-ai"
+
+    if client:
+        # 构造上下文（最多保留最近 10 轮对话）
+        chat_messages = [
+            {"role": "system", "content": "你是一位耐心专业的学习助手，擅长解答各类学科问题，回答要简洁清晰、有条理，使用 Markdown 格式让内容更易读。"}
+        ]
+        for m in messages[-20:]:
+            chat_messages.append({"role": m["role"], "content": m["content"]})
+
+        try:
+            result = await client.chat(
+                messages=chat_messages,
+                temperature=0.7,
+                max_tokens=1500
+            )
+            reply = result['content']
+            model_used = client.model
+        except Exception as e:
+            reply = f"AI 服务调用失败：{str(e)}\n\n请检查【设置 → AI 配置】中的 API Key 和模型设置。"
+    else:
+        reply = f"⚠️ 尚未配置 AI 服务。请前往【设置 → AI 配置】添加你的 API Key（支持 OpenAI、DeepSeek、Kimi、智谱、通义千问等）。\n\n关于「{request.message}」，建议你：\n1. 理解基本概念\n2. 多做相关练习\n3. 遇到问题及时求助"
 
     messages.append({
         "role": "assistant",
@@ -167,6 +226,8 @@ async def ai_chat(
     return {
         "conversation_id": conversation.conversation_id,
         "reply": reply,
+        "model": model_used,
+        "is_real_ai": bool(client),
         "created_at": datetime.utcnow().isoformat(),
     }
 
@@ -176,7 +237,6 @@ async def list_conversations(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """获取用户的对话历史"""
     convs = db.query(AIConversation).filter(
         AIConversation.user_id == current_user.user_id
     ).order_by(AIConversation.updated_at.desc()).all()
@@ -217,9 +277,8 @@ async def analyze_wrong_questions(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """AI 错题诊断"""
+    """AI 错题诊断 - 使用真实 AI"""
     user_id = current_user.user_id
-
     wrong_questions = db.query(WrongQuestion).filter(
         WrongQuestion.user_id == user_id
     ).all()
@@ -230,7 +289,6 @@ async def analyze_wrong_questions(
     qids = [w.question_id for w in wrong_questions]
     questions = db.query(Question).filter(Question.question_id.in_(qids)).all()
 
-    # 统计弱点知识点
     kp_wrong_count = {}
     difficulty_count = {"easy": 0, "medium": 0, "hard": 0}
     for q in questions:
@@ -240,15 +298,55 @@ async def analyze_wrong_questions(
         difficulty_count[q.difficulty] = difficulty_count.get(q.difficulty, 0) + 1
 
     weak_points = sorted(kp_wrong_count.items(), key=lambda x: -x[1])[:5]
+
+    # AI 生成个性化诊断建议
+    client = get_user_ai_client(db, user_id)
+    ai_diagnosis = ""
+    suggestions = []
+
+    if client:
+        try:
+            wrong_summary = "\n".join([
+                f"- {q.content[:80]}... （错误：{w.user_answer or '未答'}，正确：{q.answer}）"
+                for q, w in list(zip(questions, wrong_questions))[:10]
+            ])
+            prompt = f"""你是学习诊断专家。以下是学生的错题数据：
+
+薄弱知识点排行：{', '.join([f'{k}({v}次)' for k, v in weak_points])}
+难度分布：简单 {difficulty_count.get('easy',0)}，中等 {difficulty_count.get('medium',0)}，困难 {difficulty_count.get('hard',0)}
+错题总数：{len(wrong_questions)}
+
+部分错题示例：
+{wrong_summary}
+
+请生成一份个性化诊断报告，包括：
+1. 学习问题分析（80字左右）
+2. 3-5条具体改进建议
+
+使用 Markdown 格式，语言鼓励友善。"""
+
+            result = await client.chat(
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.7,
+                max_tokens=800
+            )
+            ai_diagnosis = result['content']
+        except Exception as e:
+            ai_diagnosis = f"AI 诊断失败：{str(e)}"
+
+    if not ai_diagnosis:
+        suggestions = [
+            f"重点复习 {weak_points[0][0]}" if weak_points else "继续保持",
+            "建议每天回顾错题本 10-15 分钟",
+            "针对薄弱知识点进行专项练习",
+        ]
+
     analysis = {
         "total_wrong": len(wrong_questions),
         "weak_points": [{"name": k, "count": v} for k, v in weak_points],
         "difficulty_distribution": difficulty_count,
-        "suggestions": [
-            f"重点复习 {weak_points[0][0]}" if weak_points else "继续保持良好的学习状态",
-            "建议每天回顾错题本 10-15 分钟",
-            "针对薄弱知识点进行专项练习",
-        ],
+        "ai_diagnosis": ai_diagnosis,
+        "suggestions": suggestions,
         "recommended_topics": [k for k, _ in weak_points[:3]],
     }
 
@@ -257,13 +355,13 @@ async def analyze_wrong_questions(
         type="analysis",
         prompt="分析错题数据",
         result=analysis,
-        model="mock-ai",
+        model=client.model if client else "mock-ai",
         tokens_used=500
     )
     db.add(generation)
     db.commit()
 
-    return {"analysis": analysis, "generation_id": generation.generation_id}
+    return {"analysis": analysis, "generation_id": generation.generation_id, "is_real_ai": bool(client)}
 
 
 @router.post("/generate-exam")
@@ -276,7 +374,6 @@ async def generate_exam(
     if not request.knowledge_points:
         raise HTTPException(status_code=400, detail="请至少指定一个知识点")
 
-    # 根据知识点查询题目（JSON 字段字符串匹配）
     query = db.query(Question)
     filters = [
         cast(Question.knowledge_points, SqlString).contains(f'"{kp}"')
@@ -285,7 +382,6 @@ async def generate_exam(
     query = query.filter(or_(*filters))
     matched = query.all()
 
-    # 若不够，从题库补充
     if len(matched) < request.question_count:
         extra = db.query(Question).filter(
             ~Question.question_id.in_([q.question_id for q in matched])
@@ -298,7 +394,6 @@ async def generate_exam(
 
     per_score = request.total_score // len(matched)
     question_scores = {q.question_id: per_score for q in matched}
-    # 处理余数
     remainder = request.total_score - per_score * len(matched)
     if remainder > 0 and matched:
         question_scores[matched[0].question_id] += remainder
@@ -342,17 +437,46 @@ async def generate_analysis(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """AI 生成题目解析"""
+    """AI 生成题目解析 - 使用真实 AI"""
     question = db.query(Question).filter(Question.question_id == request.question_id).first()
     if not question:
         raise HTTPException(status_code=404, detail="题目不存在")
 
-    analysis_text = (
-        f"【解题思路】\n本题主要考查：{', '.join(question.knowledge_points or ['基础知识'])}\n\n"
-        f"【正确答案】{question.answer}\n\n"
-        f"【详细解析】{question.analysis or '通过分析题目条件，结合相关知识点，可得出答案。'}\n\n"
-        f"【常见误区】注意区分容易混淆的概念，仔细审题。"
-    )
+    client = get_user_ai_client(db, current_user.user_id)
+    analysis_text = ""
+    model_used = "mock-ai"
+
+    if client:
+        prompt = f"""请为以下题目生成详细的解题解析：
+
+题目：{question.content}
+{f"选项：{question.options}" if question.options else ""}
+正确答案：{question.answer}
+
+请从以下角度分析：
+1. 【解题思路】
+2. 【关键知识点】
+3. 【解题步骤】
+4. 【常见误区】
+
+使用 Markdown 格式，简洁清晰。"""
+        try:
+            result = await client.chat(
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.5,
+                max_tokens=1000
+            )
+            analysis_text = result['content']
+            model_used = client.model
+        except Exception as e:
+            analysis_text = f"AI 解析失败：{str(e)}"
+
+    if not analysis_text:
+        analysis_text = (
+            f"【解题思路】\n本题主要考查：{', '.join(question.knowledge_points or ['基础知识'])}\n\n"
+            f"【正确答案】{question.answer}\n\n"
+            f"【详细解析】{question.analysis or '通过分析题目条件，结合相关知识点，可得出答案。'}"
+        )
 
     result = {
         "question_id": request.question_id,
@@ -361,7 +485,6 @@ async def generate_analysis(
         "difficulty": question.difficulty,
     }
 
-    # 更新题目的解析（如果原来没有）
     if not question.analysis:
         question.analysis = analysis_text
 
@@ -370,7 +493,7 @@ async def generate_analysis(
         type="analysis",
         prompt=f"生成解析：{request.question_id}",
         result=result,
-        model="mock-ai",
+        model=model_used,
         tokens_used=300
     )
     db.add(generation)

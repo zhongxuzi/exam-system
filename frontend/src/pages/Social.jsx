@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  FiShare2, FiMessageCircle, FiUsers, FiThumbsUp, FiHeart,
-  FiPlus, FiCopy, FiSearch, FiTrash, FiX
+  FiShare2, FiMessageCircle, FiUsers, FiHeart, FiPlus, FiCopy, FiSearch,
+  FiTrash, FiX, FiHash, FiTrendingUp, FiClock, FiSend, FiEdit3, FiAward
 } from 'react-icons/fi'
 import toast from 'react-hot-toast'
 import api from '../services/api'
@@ -13,18 +13,36 @@ import EmptyState from '../components/EmptyState'
 const formatDate = (s) => {
   if (!s) return ''
   try {
-    return new Date(s).toLocaleString('zh-CN', { hour12: false })
-  } catch {
-    return s
-  }
+    const d = new Date(s)
+    const now = new Date()
+    const diff = (now - d) / 1000
+    if (diff < 60) return '刚刚'
+    if (diff < 3600) return `${Math.floor(diff / 60)}分钟前`
+    if (diff < 86400) return `${Math.floor(diff / 3600)}小时前`
+    if (diff < 604800) return `${Math.floor(diff / 86400)}天前`
+    return d.toLocaleDateString('zh-CN')
+  } catch { return s }
 }
 
-const SHARE_ITEMS = [
-  { type: 'exam', title: '分享考试成绩', desc: '将你的考试成绩分享给同学', icon: '📊' },
-  { type: 'question', title: '分享题目', desc: '分享有趣的题目给朋友', icon: '📝' },
-  { type: 'wrong', title: '分享错题本', desc: '与同学一起攻克错题', icon: '❌' },
-  { type: 'plan', title: '分享学习计划', desc: '互相监督，共同进步', icon: '📅' }
+// 颜色主题（根据用户名首字符生成）
+const AVATAR_COLORS = [
+  'from-red-500 to-pink-500',
+  'from-orange-500 to-amber-500',
+  'from-yellow-500 to-lime-500',
+  'from-green-500 to-emerald-500',
+  'from-teal-500 to-cyan-500',
+  'from-blue-500 to-indigo-500',
+  'from-purple-500 to-pink-500',
+  'from-fuchsia-500 to-rose-500',
 ]
+
+const getAvatarColor = (name) => {
+  if (!name) return AVATAR_COLORS[0]
+  const idx = name.charCodeAt(0) % AVATAR_COLORS.length
+  return AVATAR_COLORS[idx]
+}
+
+const HOT_TAGS = ['学习方法', '刷题技巧', '错题分析', '经验分享', '答疑', '资源']
 
 export default function Social() {
   const { user } = useAuthStore()
@@ -33,27 +51,18 @@ export default function Social() {
   const [loading, setLoading] = useState(true)
   const [keyword, setKeyword] = useState('')
   const [tagFilter, setTagFilter] = useState('')
-  const [activeTab, setActiveTab] = useState('discussions')
+  const [sortBy, setSortBy] = useState('latest') // latest / hot
 
   const [showNew, setShowNew] = useState(false)
   const [newPost, setNewPost] = useState({ title: '', content: '', tags: '' })
   const [submitting, setSubmitting] = useState(false)
 
-  const [shareModal, setShareModal] = useState(null) // { type }
-  const [targetId, setTargetId] = useState('')
-  const [sharing, setSharing] = useState(false)
-
-  const [replyTo, setReplyTo] = useState(null)
+  const [expandedId, setExpandedId] = useState(null)
   const [replyContent, setReplyContent] = useState('')
   const [repliesMap, setRepliesMap] = useState({})
   const [replyLoading, setReplyLoading] = useState(false)
 
-  useEffect(() => {
-    if (activeTab === 'discussions') {
-      loadDiscussions()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, tagFilter, keyword])
+  useEffect(() => { loadDiscussions() }, [tagFilter, keyword])
 
   const loadDiscussions = async () => {
     setLoading(true)
@@ -62,13 +71,22 @@ export default function Social() {
       if (tagFilter) params.tag = tagFilter
       if (keyword) params.keyword = keyword
       const res = await api.get('/social/discussions', { params })
-      setDiscussions(Array.isArray(res.data) ? res.data : [])
-    } catch (e) {
-      // handled
-    } finally {
-      setLoading(false)
-    }
+      let list = Array.isArray(res.data) ? res.data : []
+      if (sortBy === 'hot') {
+        list = [...list].sort((a, b) => (b.likes || 0) + (b.replies || 0) - (a.likes || 0) - (a.replies || 0))
+      }
+      setDiscussions(list)
+    } catch { } finally { setLoading(false) }
   }
+
+  useEffect(() => {
+    if (sortBy === 'hot') {
+      setDiscussions(prev => [...prev].sort((a, b) => (b.likes || 0) + (b.replies || 0) - (a.likes || 0) - (a.replies || 0)))
+    } else {
+      loadDiscussions()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sortBy])
 
   const handleCreatePost = async () => {
     if (!newPost.title.trim() || !newPost.content.trim()) {
@@ -83,45 +101,38 @@ export default function Social() {
         content: newPost.content.trim(),
         tags
       })
-      toast.success('发布成功')
+      toast.success('发布成功 🎉')
       setNewPost({ title: '', content: '', tags: '' })
       setShowNew(false)
       loadDiscussions()
-    } catch (e) {
-      // 拦截器已处理
-    } finally {
-      setSubmitting(false)
-    }
+    } catch { } finally { setSubmitting(false) }
   }
 
   const handleLike = async (id) => {
     try {
       await api.post(`/social/discussions/${id}/like`)
       setDiscussions(prev => prev.map(d =>
-        d.discussion_id === id ? { ...d, likes: (d.likes || 0) + 1 } : d
+        d.discussion_id === id ? { ...d, likes: (d.likes || 0) + 1, _liked: true } : d
       ))
-    } catch (e) {
-      // 拦截器已处理
-    }
+    } catch { }
   }
 
-  const loadReplies = async (id) => {
-    if (repliesMap[id]) {
-      setReplyTo(replyTo === id ? null : id)
+  const toggleExpand = async (id) => {
+    if (expandedId === id) {
+      setExpandedId(null)
       return
     }
-    try {
-      const res = await api.get(`/social/discussions/${id}/replies`)
-      setRepliesMap(prev => ({ ...prev, [id]: Array.isArray(res.data) ? res.data : [] }))
-      setReplyTo(id)
-    } catch (e) {}
+    setExpandedId(id)
+    if (!repliesMap[id]) {
+      try {
+        const res = await api.get(`/social/discussions/${id}/replies`)
+        setRepliesMap(prev => ({ ...prev, [id]: Array.isArray(res.data) ? res.data : [] }))
+      } catch { }
+    }
   }
 
   const submitReply = async (id) => {
-    if (!replyContent.trim()) {
-      toast.error('请输入回复内容')
-      return
-    }
+    if (!replyContent.trim()) { toast.error('请输入回复内容'); return }
     setReplyLoading(true)
     try {
       await api.post(`/social/discussions/${id}/replies`, { content: replyContent.trim() })
@@ -132,7 +143,7 @@ export default function Social() {
       setDiscussions(prev => prev.map(d =>
         d.discussion_id === id ? { ...d, replies: (d.replies || 0) + 1 } : d
       ))
-    } catch (e) {} finally { setReplyLoading(false) }
+    } catch { } finally { setReplyLoading(false) }
   }
 
   const handleDelete = async (id) => {
@@ -141,253 +152,304 @@ export default function Social() {
       await api.delete(`/social/discussions/${id}`)
       toast.success('已删除')
       setDiscussions(prev => prev.filter(d => d.discussion_id !== id))
-    } catch (e) {
-      // 拦截器已处理
-    }
-  }
-
-  const openShareModal = (type) => {
-    setShareModal({ type })
-    setTargetId('')
-  }
-
-  const handleShare = async () => {
-    if (!shareModal) return
-    if (!targetId) {
-      toast.error('请填写要分享的目标 ID')
-      return
-    }
-    setSharing(true)
-    try {
-      const res = await api.post('/social/share', {
-        type: shareModal.type,
-        target_id: Number(targetId) || targetId
-      })
-      const shareLink = res.data?.share_link
-      if (shareLink) {
-        try {
-          await navigator.clipboard.writeText(shareLink)
-          toast.success('分享链接已复制到剪贴板')
-        } catch {
-          toast.success('分享成功：' + shareLink)
-        }
-      } else {
-        toast.success('分享成功')
-      }
-      setShareModal(null)
-      setTargetId('')
-    } catch (e) {
-      // 拦截器已处理
-    } finally {
-      setSharing(false)
-    }
+    } catch { }
   }
 
   const currentUserId = user?.user_id || user?.id
 
+  // 统计
+  const totalDiscussions = discussions.length
+  const totalReplies = discussions.reduce((s, d) => s + (d.replies || 0), 0)
+  const totalLikes = discussions.reduce((s, d) => s + (d.likes || 0), 0)
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <h1 className="text-2xl font-bold text-gray-900">学习社区</h1>
-        {activeTab === 'discussions' && (
+      {/* 页头 */}
+      <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
+        className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 p-8 text-white"
+      >
+        <div className="absolute inset-0 opacity-10">
+          <div className="absolute -top-16 -right-16 w-64 h-64 bg-white rounded-full blur-3xl" />
+          <div className="absolute -bottom-16 -left-16 w-64 h-64 bg-white rounded-full blur-3xl" />
+        </div>
+        <div className="relative z-10 flex items-start justify-between flex-wrap gap-4">
+          <div>
+            <h1 className="text-3xl font-bold flex items-center gap-3">
+              <FiUsers className="w-8 h-8" /> 学习社区
+            </h1>
+            <p className="text-indigo-100 mt-2">和同学交流学习心得、共同成长</p>
+            <div className="flex gap-6 mt-4 text-sm">
+              <div>
+                <span className="text-2xl font-bold">{totalDiscussions}</span>
+                <span className="text-indigo-200 ml-1">讨论</span>
+              </div>
+              <div>
+                <span className="text-2xl font-bold">{totalReplies}</span>
+                <span className="text-indigo-200 ml-1">回复</span>
+              </div>
+              <div>
+                <span className="text-2xl font-bold">{totalLikes}</span>
+                <span className="text-indigo-200 ml-1">点赞</span>
+              </div>
+            </div>
+          </div>
           <button
             onClick={() => setShowNew(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+            className="px-6 py-3 bg-white/20 backdrop-blur-sm rounded-2xl font-semibold hover:bg-white/30 transition-all flex items-center gap-2 shadow-xl"
           >
-            <FiPlus className="w-4 h-4" />
-            发起讨论
+            <FiEdit3 className="w-5 h-5" /> 发起讨论
           </button>
-        )}
-      </div>
+        </div>
+      </motion.div>
 
-      {/* 标签页 */}
-      <div className="flex gap-4 border-b border-gray-200">
-        <button
-          onClick={() => setActiveTab('discussions')}
-          className={`pb-3 px-1 border-b-2 transition-colors ${
-            activeTab === 'discussions'
-              ? 'border-primary-600 text-primary-600 font-medium'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            <FiMessageCircle className="w-4 h-4" />
-            讨论区
-          </div>
-        </button>
-        <button
-          onClick={() => setActiveTab('shares')}
-          className={`pb-3 px-1 border-b-2 transition-colors ${
-            activeTab === 'shares'
-              ? 'border-primary-600 text-primary-600 font-medium'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            <FiShare2 className="w-4 h-4" />
-            分享
-          </div>
-        </button>
-      </div>
-
-      {/* 讨论列表 */}
-      {activeTab === 'discussions' && (
-        <>
-          <div className="flex flex-col sm:flex-row gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+        {/* 主内容区 */}
+        <div className="lg:col-span-3 space-y-4">
+          {/* 搜索和排序 */}
+          <div className="glass-card p-4 flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">
-              <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
               <input
                 type="text"
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
-                placeholder="搜索讨论..."
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
+                placeholder="搜索讨论标题或内容..."
+                className="w-full pl-10 pr-4 py-2.5 bg-white/50 border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-sm"
               />
             </div>
-            <input
-              type="text"
-              value={tagFilter}
-              onChange={(e) => setTagFilter(e.target.value)}
-              placeholder="按标签筛选..."
-              className="sm:w-48 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
-            />
+            <div className="flex gap-2">
+              <button
+                onClick={() => setSortBy('latest')}
+                className={`px-4 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-all ${
+                  sortBy === 'latest' ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/30' : 'bg-white/50 text-gray-600 hover:bg-white'
+                }`}
+              >
+                <FiClock className="w-4 h-4" /> 最新
+              </button>
+              <button
+                onClick={() => setSortBy('hot')}
+                className={`px-4 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-all ${
+                  sortBy === 'hot' ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/30' : 'bg-white/50 text-gray-600 hover:bg-white'
+                }`}
+              >
+                <FiTrendingUp className="w-4 h-4" /> 热门
+              </button>
+            </div>
           </div>
 
-          {loading ? (
-            <LoadingSpinner />
-          ) : discussions.length === 0 ? (
-            <EmptyState title="暂无讨论" description="发起第一个讨论吧" />
+          {/* 讨论列表 */}
+          {loading ? <LoadingSpinner /> : discussions.length === 0 ? (
+            <EmptyState title="暂无讨论" description="快来发起第一个讨论吧！" icon={FiMessageCircle} />
           ) : (
             <div className="space-y-4">
               {discussions.map((d, index) => {
                 const canDelete = currentUserId && (d.user_id === currentUserId || user?.role === 'admin')
+                const authorName = d.author || `用户${(d.user_id || '').slice(0, 4)}`
+                const expanded = expandedId === d.discussion_id
                 return (
                   <motion.div
                     key={d.discussion_id}
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.05 }}
-                    className="bg-white rounded-xl p-6 shadow-sm hover:shadow-md transition-shadow"
+                    transition={{ delay: index * 0.03 }}
+                    className="glass-card overflow-hidden"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <h3 className="text-lg font-semibold text-gray-900">{d.title}</h3>
-                      {canDelete && (
-                        <button
-                          onClick={() => handleDelete(d.discussion_id)}
-                          className="p-2 text-red-500 hover:bg-red-50 rounded-lg flex-shrink-0"
-                          title="删除"
-                        >
-                          <FiTrash className="w-4 h-4" />
-                        </button>
+                    <div className="p-5">
+                      {/* 作者信息 */}
+                      <div className="flex items-start gap-3">
+                        <div className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${getAvatarColor(authorName)} flex items-center justify-center text-white font-bold shadow-lg flex-shrink-0`}>
+                          {authorName.charAt(0)}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-semibold text-gray-900">{authorName}</span>
+                            {d.user_id === currentUserId && (
+                              <span className="tag tag-primary text-[10px]">我</span>
+                            )}
+                            <span className="text-xs text-gray-400">·</span>
+                            <span className="text-xs text-gray-400">{formatDate(d.created_at)}</span>
+                          </div>
+                          <h3 className="text-lg font-bold text-gray-900 mt-1 leading-snug">{d.title}</h3>
+                        </div>
+                        {canDelete && (
+                          <button
+                            onClick={() => handleDelete(d.discussion_id)}
+                            className="p-2 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                            title="删除"
+                          >
+                            <FiTrash className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+
+                      {/* 内容 */}
+                      <p className="mt-3 text-gray-600 whitespace-pre-wrap leading-relaxed line-clamp-4">{d.content}</p>
+
+                      {/* 标签 */}
+                      {Array.isArray(d.tags) && d.tags.length > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          {d.tags.map((tag, i) => (
+                            <button
+                              key={i}
+                              onClick={() => setTagFilter(tag)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 bg-indigo-50 text-indigo-600 rounded-full text-xs font-medium hover:bg-indigo-100 transition-colors"
+                            >
+                              <FiHash className="w-3 h-3" />{tag}
+                            </button>
+                          ))}
+                        </div>
                       )}
-                    </div>
 
-                    <p className="mt-2 text-gray-600 line-clamp-3 whitespace-pre-wrap">{d.content}</p>
-
-                    {Array.isArray(d.tags) && d.tags.length > 0 && (
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        {d.tags.map((tag, i) => (
-                          <span key={i} className="px-3 py-1 bg-primary-50 text-primary-600 rounded-full text-sm">
-                            #{tag}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="mt-4 flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex items-center gap-3 text-sm text-gray-500">
-                        <span className="font-medium text-gray-700">{d.author || `用户#${d.user_id}`}</span>
-                        <span>{formatDate(d.created_at)}</span>
-                      </div>
-                      <div className="flex items-center gap-3 text-sm text-gray-500">
+                      {/* 操作栏 */}
+                      <div className="mt-4 pt-4 border-t border-gray-100 flex items-center gap-4">
                         <button
                           onClick={() => handleLike(d.discussion_id)}
-                          className="flex items-center gap-1 hover:text-primary-600 transition-colors"
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium transition-all ${
+                            d._liked ? 'bg-pink-50 text-pink-500' : 'text-gray-500 hover:bg-pink-50 hover:text-pink-500'
+                          }`}
                         >
-                          <FiHeart className="w-4 h-4" /> {d.likes || 0}
+                          <FiHeart className={`w-4 h-4 ${d._liked ? 'fill-current' : ''}`} />
+                          {d.likes || 0}
                         </button>
                         <button
-                          onClick={() => loadReplies(d.discussion_id)}
-                          className="flex items-center gap-1 hover:text-primary-600 transition-colors"
+                          onClick={() => toggleExpand(d.discussion_id)}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium text-gray-500 hover:bg-indigo-50 hover:text-indigo-500 transition-all"
                         >
-                          <FiMessageCircle className="w-4 h-4" /> {d.replies || 0}
+                          <FiMessageCircle className="w-4 h-4" />
+                          {d.replies || 0}
                         </button>
                       </div>
                     </div>
 
-                    {replyTo === d.discussion_id && (
-                      <div className="mt-4 pt-4 border-t border-gray-100 space-y-3">
-                        {(repliesMap[d.discussion_id] || []).length > 0 ? (
-                          <div className="space-y-2">
-                            {repliesMap[d.discussion_id].map((r, ri) => (
-                              <div key={r.reply_id || ri} className="flex gap-3 text-sm">
-                                <div className="w-7 h-7 bg-gray-100 rounded-full flex items-center justify-center text-xs text-gray-500 flex-shrink-0">
-                                  {(r.author || 'U').charAt(0)}
-                                </div>
-                                <div className="flex-1">
-                                  <div className="flex items-center gap-2">
-                                    <span className="font-medium text-gray-700">{r.author || `用户#${r.user_id}`}</span>
-                                    <span className="text-gray-400 text-xs">{formatDate(r.created_at)}</span>
-                                  </div>
-                                  <p className="text-gray-600 mt-1 whitespace-pre-wrap">{r.content}</p>
-                                </div>
+                    {/* 展开的回复区 */}
+                    <AnimatePresence>
+                      {expanded && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          className="bg-gradient-to-b from-gray-50/80 to-white border-t border-gray-100 overflow-hidden"
+                        >
+                          <div className="p-5 space-y-3">
+                            {(repliesMap[d.discussion_id] || []).length > 0 ? (
+                              (repliesMap[d.discussion_id] || []).map((r, ri) => {
+                                const rName = r.author || `用户${(r.user_id || '').slice(0, 4)}`
+                                return (
+                                  <motion.div
+                                    key={r.reply_id || ri}
+                                    initial={{ opacity: 0, x: -10 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    transition={{ delay: ri * 0.05 }}
+                                    className="flex gap-3"
+                                  >
+                                    <div className={`w-8 h-8 rounded-xl bg-gradient-to-br ${getAvatarColor(rName)} flex items-center justify-center text-white text-xs font-bold flex-shrink-0`}>
+                                      {rName.charAt(0)}
+                                    </div>
+                                    <div className="flex-1 bg-white rounded-2xl p-3 shadow-sm">
+                                      <div className="flex items-center gap-2 mb-1">
+                                        <span className="text-sm font-semibold text-gray-800">{rName}</span>
+                                        <span className="text-xs text-gray-400">{formatDate(r.created_at)}</span>
+                                      </div>
+                                      <p className="text-sm text-gray-600 whitespace-pre-wrap">{r.content}</p>
+                                    </div>
+                                  </motion.div>
+                                )
+                              })
+                            ) : (
+                              <p className="text-sm text-gray-400 text-center py-3">还没有回复，来做第一个回复的人吧 ✨</p>
+                            )}
+                            {/* 回复输入框 */}
+                            <div className="flex gap-2 pt-2">
+                              <div className={`w-8 h-8 rounded-xl bg-gradient-to-br ${getAvatarColor(user?.name || 'U')} flex items-center justify-center text-white text-xs font-bold flex-shrink-0`}>
+                                {(user?.name || 'U').charAt(0)}
                               </div>
-                            ))}
+                              <input
+                                type="text"
+                                value={replyContent}
+                                onChange={(e) => setReplyContent(e.target.value)}
+                                placeholder="友善发言，理性讨论..."
+                                className="flex-1 px-4 py-2 bg-white border border-gray-200 rounded-full focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-sm"
+                                onKeyDown={(e) => { if (e.key === 'Enter') submitReply(d.discussion_id) }}
+                              />
+                              <button
+                                onClick={() => submitReply(d.discussion_id)}
+                                disabled={replyLoading}
+                                className="p-2 bg-gradient-to-r from-indigo-500 to-purple-500 text-white rounded-full disabled:opacity-50 shadow-lg shadow-indigo-500/30 hover:scale-105 transition-transform"
+                              >
+                                <FiSend className="w-4 h-4" />
+                              </button>
+                            </div>
                           </div>
-                        ) : (
-                          <p className="text-sm text-gray-400">暂无回复</p>
-                        )}
-                        <div className="flex gap-2">
-                          <input
-                            type="text"
-                            value={replyContent}
-                            onChange={(e) => setReplyContent(e.target.value)}
-                            placeholder="写下你的回复..."
-                            className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none text-sm"
-                            onKeyDown={(e) => { if (e.key === 'Enter') submitReply(d.discussion_id) }}
-                          />
-                          <button
-                            onClick={() => submitReply(d.discussion_id)}
-                            disabled={replyLoading}
-                            className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm disabled:opacity-50"
-                          >
-                            {replyLoading ? '发送中...' : '回复'}
-                          </button>
-                        </div>
-                      </div>
-                    )}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </motion.div>
                 )
               })}
             </div>
           )}
-        </>
-      )}
-
-      {/* 分享页面 */}
-      {activeTab === 'shares' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {SHARE_ITEMS.map((item, i) => (
-            <motion.div
-              key={item.type}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.1 }}
-              onClick={() => openShareModal(item.type)}
-              className="bg-white rounded-xl p-6 shadow-sm hover:shadow-md transition-shadow cursor-pointer"
-            >
-              <div className="flex items-start gap-4">
-                <span className="text-3xl">{item.icon}</span>
-                <div className="flex-1">
-                  <h3 className="font-semibold text-gray-900">{item.title}</h3>
-                  <p className="text-sm text-gray-500 mt-1">{item.desc}</p>
-                </div>
-                <FiShare2 className="w-5 h-5 text-gray-400" />
-              </div>
-            </motion.div>
-          ))}
         </div>
-      )}
+
+        {/* 侧边栏 */}
+        <div className="space-y-4">
+          {/* 热门标签 */}
+          <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="glass-card p-5">
+            <h3 className="font-bold text-gray-900 flex items-center gap-2 mb-3">
+              <FiHash className="w-4 h-4 text-indigo-500" /> 热门标签
+            </h3>
+            <div className="flex flex-wrap gap-2">
+              {HOT_TAGS.map(tag => (
+                <button
+                  key={tag}
+                  onClick={() => setTagFilter(tagFilter === tag ? '' : tag)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
+                    tagFilter === tag
+                      ? 'bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-md'
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  }`}
+                >
+                  #{tag}
+                </button>
+              ))}
+            </div>
+            {tagFilter && (
+              <button
+                onClick={() => setTagFilter('')}
+                className="mt-3 text-xs text-gray-400 hover:text-gray-600"
+              >
+                清除筛选 ×
+              </button>
+            )}
+          </motion.div>
+
+          {/* 社区规范 */}
+          <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }}
+            className="glass-card p-5 bg-gradient-to-br from-amber-50 to-orange-50 border-amber-200/50"
+          >
+            <h3 className="font-bold text-gray-900 flex items-center gap-2 mb-3">
+              <FiAward className="w-4 h-4 text-amber-500" /> 社区公约
+            </h3>
+            <ul className="text-xs text-gray-600 space-y-2">
+              <li className="flex gap-2">
+                <span className="text-amber-500">•</span>
+                <span>友善交流，尊重他人</span>
+              </li>
+              <li className="flex gap-2">
+                <span className="text-amber-500">•</span>
+                <span>分享真实学习经验</span>
+              </li>
+              <li className="flex gap-2">
+                <span className="text-amber-500">•</span>
+                <span>不发布广告和无关内容</span>
+              </li>
+              <li className="flex gap-2">
+                <span className="text-amber-500">•</span>
+                <span>积极互动，共同成长</span>
+              </li>
+            </ul>
+          </motion.div>
+        </div>
+      </div>
 
       {/* 新建讨论弹窗 */}
       <AnimatePresence>
@@ -396,118 +458,91 @@ export default function Social() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
             onClick={() => setShowNew(false)}
           >
             <motion.div
-              initial={{ scale: 0.9, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 20 }}
+              initial={{ scale: 0.9, opacity: 0, y: 20 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0, y: 20 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-xl shadow-lg max-w-lg w-full"
+              className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full overflow-hidden"
             >
-              <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-                <h3 className="text-lg font-semibold">发起新讨论</h3>
-                <button onClick={() => setShowNew(false)} className="text-gray-400 hover:text-gray-600">
-                  <FiX className="w-5 h-5" />
-                </button>
+              <div className="p-6 bg-gradient-to-r from-indigo-600 to-purple-600 text-white">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-xl font-bold flex items-center gap-2">
+                      <FiEdit3 className="w-5 h-5" /> 发起新讨论
+                    </h3>
+                    <p className="text-indigo-100 text-sm mt-1">分享你的学习心得吧</p>
+                  </div>
+                  <button onClick={() => setShowNew(false)} className="text-white/70 hover:text-white p-2 rounded-lg hover:bg-white/10">
+                    <FiX className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
               <div className="p-6 space-y-4">
-                <input
-                  type="text"
-                  value={newPost.title}
-                  onChange={(e) => setNewPost(prev => ({ ...prev, title: e.target.value }))}
-                  placeholder="讨论标题"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
-                />
-                <textarea
-                  value={newPost.content}
-                  onChange={(e) => setNewPost(prev => ({ ...prev, content: e.target.value }))}
-                  placeholder="分享你的想法..."
-                  rows={5}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none resize-none"
-                />
-                <input
-                  type="text"
-                  value={newPost.tags}
-                  onChange={(e) => setNewPost(prev => ({ ...prev, tags: e.target.value }))}
-                  placeholder="标签（用逗号分隔）"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
-                />
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">标题</label>
+                  <input
+                    type="text"
+                    value={newPost.title}
+                    onChange={(e) => setNewPost(prev => ({ ...prev, title: e.target.value }))}
+                    placeholder="一个吸引人的标题..."
+                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                    maxLength={100}
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">内容</label>
+                  <textarea
+                    value={newPost.content}
+                    onChange={(e) => setNewPost(prev => ({ ...prev, content: e.target.value }))}
+                    placeholder="详细说说你的想法或问题..."
+                    rows={6}
+                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 resize-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">标签（用逗号分隔）</label>
+                  <input
+                    type="text"
+                    value={newPost.tags}
+                    onChange={(e) => setNewPost(prev => ({ ...prev, tags: e.target.value }))}
+                    placeholder="例如：数学, 学习方法, 求助"
+                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                  />
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {HOT_TAGS.map(tag => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => {
+                          const cur = newPost.tags.split(/[,，]/).map(t => t.trim()).filter(Boolean)
+                          if (!cur.includes(tag)) {
+                            setNewPost({ ...newPost, tags: [...cur, tag].join(', ') })
+                          }
+                        }}
+                        className="px-2 py-0.5 text-xs bg-gray-100 text-gray-600 rounded-full hover:bg-indigo-100 hover:text-indigo-600 transition-colors"
+                      >
+                        + {tag}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="flex gap-3 pt-2">
                   <button
                     onClick={() => setShowNew(false)}
-                    className="flex-1 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+                    className="flex-1 py-2.5 border border-gray-200 rounded-xl font-medium text-gray-700 hover:bg-gray-50"
                   >
                     取消
                   </button>
                   <button
                     onClick={handleCreatePost}
                     disabled={submitting}
-                    className="flex-1 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50"
+                    className="flex-1 py-2.5 bg-gradient-to-r from-indigo-500 to-purple-500 text-white rounded-xl font-semibold shadow-lg shadow-indigo-500/30 hover:shadow-xl disabled:opacity-50 flex items-center justify-center gap-2"
                   >
-                    {submitting ? '发布中...' : '发布'}
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* 分享弹窗 */}
-      <AnimatePresence>
-        {shareModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4"
-            onClick={() => setShareModal(null)}
-          >
-            <motion.div
-              initial={{ scale: 0.9, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 20 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-xl shadow-lg max-w-md w-full"
-            >
-              <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-                <h3 className="text-lg font-semibold flex items-center gap-2">
-                  <FiShare2 className="w-5 h-5 text-primary-600" /> 生成分享链接
-                </h3>
-                <button onClick={() => setShareModal(null)} className="text-gray-400 hover:text-gray-600">
-                  <FiX className="w-5 h-5" />
-                </button>
-              </div>
-              <div className="p-6 space-y-4">
-                <p className="text-sm text-gray-600">
-                  类型：<span className="font-medium">{SHARE_ITEMS.find(s => s.type === shareModal.type)?.title}</span>
-                </p>
-                <div>
-                  <label className="block text-sm text-gray-700 mb-1">目标 ID</label>
-                  <input
-                    type="text"
-                    value={targetId}
-                    onChange={(e) => setTargetId(e.target.value)}
-                    placeholder="输入要分享的内容 ID"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
-                  />
-                </div>
-                <div className="flex gap-3">
-                  <button
-                    onClick={() => setShareModal(null)}
-                    className="flex-1 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
-                  >
-                    取消
-                  </button>
-                  <button
-                    onClick={handleShare}
-                    disabled={sharing}
-                    className="flex-1 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 flex items-center justify-center gap-2"
-                  >
-                    <FiCopy className="w-4 h-4" />
-                    {sharing ? '生成中...' : '生成并复制'}
+                    {submitting ? '发布中...' : <><FiSend className="w-4 h-4" /> 发布</>}
                   </button>
                 </div>
               </div>

@@ -7,7 +7,7 @@ import {
   FiHome, FiBook, FiFileText, FiHeart, FiXCircle,
   FiCalendar, FiMessageSquare, FiUser, FiLogOut,
   FiMenu, FiX, FiChevronDown, FiBarChart2, FiMessageCircle,
-  FiMap, FiShare2, FiCode, FiAward, FiUsers, FiBell, FiSearch
+  FiMap, FiShare2, FiCode, FiAward, FiUsers, FiBell, FiSearch, FiSettings, FiCpu
 } from 'react-icons/fi'
 
 const allNavItems = [
@@ -18,6 +18,7 @@ const allNavItems = [
   { path: '/wrong-questions', icon: FiXCircle, label: '错题本', roles: ['*'], category: '学习' },
   { path: '/study-plan', icon: FiCalendar, label: '学习计划', roles: ['*'], category: '学习' },
   { path: '/ai-assistant', icon: FiMessageSquare, label: 'AI 助手', roles: ['*'], category: '智能' },
+  { path: '/ai-config', icon: FiCpu, label: 'AI 配置', roles: ['*'], category: '智能' },
   { path: '/knowledge-points', icon: FiMap, label: '知识点图谱', roles: ['*'], category: '智能' },
   { path: '/analytics', icon: FiBarChart2, label: '学习分析', roles: ['*'], category: '数据' },
   { path: '/ranking', icon: FiAward, label: '成绩排名', roles: ['*'], category: '数据' },

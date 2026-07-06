@@ -181,6 +181,26 @@ class AIConversation(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
+
+class AIConfig(Base):
+    """AI 服务配置（每个用户可以配置自己的 API Key）"""
+    __tablename__ = "ai_configs"
+
+    config_id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id = Column(String(36), ForeignKey('users.user_id'), nullable=False, index=True)
+    provider = Column(String(50), nullable=False)  # openai / deepseek / claude / custom
+    name = Column(String(100), nullable=False)  # 配置名称（用户自定义）
+    api_base = Column(String(500))  # API 基础 URL
+    api_key = Column(String(500), nullable=False)  # API 密钥（加密存储）
+    model = Column(String(100), nullable=False)  # 模型名称
+    temperature = Column(String(10), default='0.7')
+    max_tokens = Column(Integer, default=2000)
+    is_default = Column(Integer, default=0)  # 是否为默认配置
+    is_active = Column(Integer, default=1)  # 是否启用
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+
 class Discussion(Base):
     __tablename__ = "discussions"
 

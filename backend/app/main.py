@@ -12,7 +12,7 @@ from .rate_limit import rate_limit_middleware
 from .auth import get_current_user
 from .api import (
     auth, questions, favorites, wrong_questions, exams, plans,
-    ai, stats, comments, knowledge_points, social, dev_logs, export
+    ai, ai_config, stats, comments, knowledge_points, social, dev_logs, export
 )
 
 # 配置日志
@@ -91,7 +91,7 @@ async def general_exception_handler(request: Request, exc: Exception):
 # 注册路由
 routers = [
     auth.router, questions.router, favorites.router, wrong_questions.router,
-    exams.router, plans.router, ai.router, stats.router, comments.router,
+    exams.router, plans.router, ai.router, ai_config.router, stats.router, comments.router,
     knowledge_points.router, social.router, dev_logs.router,
     export.router,
 ]
