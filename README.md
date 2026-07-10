@@ -1,96 +1,102 @@
-# 在线考试题库系统
+# 🎓 智慧题库 · 在线考试系统
 
-一个功能完整的智能在线考试题库系统，支持题库管理、在线考试、AI 智能辅助、学习分析等功能。
+<div align="center">
 
-## 功能特性
+**一个功能完整、UI 精美的智能在线考试题库系统**
 
-### 核心功能
-- **用户管理** - 注册、登录、个人资料管理，支持学生/教师/管理员角色
-- **题库管理** - 题目增删改查，支持单选、多选、填空、代码题等多种题型
-- **考试管理** - 创建考试、在线答题、自动评分、成绩查询
-- **收藏功能** - 收藏/取消收藏题目，方便复习
-- **错题本** - 自动记录错题，支持错题重练和笔记
-- **学习计划** - 创建学习计划，任务管理，进度跟踪
+支持真实 AI 接入 · 多角色权限 · 题库/考试/错题/社区/AI 助手一站式
 
-### AI 智能功能
-- **AI 学习助手** - 对话式 AI 助手，解答学习问题
-- **AI 智能出题** - 根据知识点自动生成题目
-- **AI 答案解析** - AI 生成详细解题思路
-- **AI 错题诊断** - 分析错题原因，提供针对性建议
-- **AI 智能组卷** - 根据知识点和难度自动组卷
+[功能特性](#-功能特性) · [技术栈](#-技术栈) · [快速开始](#-快速开始) · [截图预览](#-截图预览)
 
-### 进阶功能
-- **学习分析** - 成绩统计、趋势图表、知识点掌握度分析
-- **知识点管理** - 知识点地图、掌握度分析
-- **教师批注** - 教师对学生答案的批注反馈
-- **学习社区** - 讨论区、分享功能
-- **开发记录** - 开发日志管理
+</div>
 
-## 技术栈
+---
 
-### 前端
-- **React 18** - 用户界面框架
-- **Vite** - 构建工具
-- **Tailwind CSS** - 样式框架
-- **Framer Motion** - 动画库
-- **Zustand** - 状态管理
-- **React Router v6** - 路由管理
-- **Axios** - HTTP 客户端
-- **Chart.js** - 图表库
-- **React Icons** - 图标库
+## ✨ 功能特性
+
+### 🎯 核心业务模块
+
+| 模块 | 说明 |
+|------|------|
+| **用户管理** | 注册/登录/JWT 认证/RBAC 权限（学生/教师/管理员/开发者）/24 小时 Token + 自动刷新 |
+| **题库管理** | 单选/多选/**填空题**/主观题/编程题，5 种题型，支持批量导入、标签、难度、科目分类 |
+| **考试中心** | 创建/发布/归档、定时/练习/模拟模式、随机抽题、防作弊乱序、自动+手动评分 |
+| **收藏 & 错题本** | 一键收藏、自动记录错题、错题重练、笔记、错题分析 |
+| **学习计划** | 计划创建、日历视图、任务进度、提醒设置 |
+| **知识点图谱** | 掌握度统计、知识点关联、薄弱点智能推荐 |
+
+### 🤖 真实 AI 智能功能 ⭐
+
+支持用户自定义 API Key，接入多种 AI 服务商：
+
+| 服务商 | 支持模型 | 特点 |
+|--------|---------|------|
+| **DeepSeek** | deepseek-chat, deepseek-coder | 便宜好用 ⭐推荐 |
+| **OpenAI** | gpt-4o, gpt-4o-mini, gpt-3.5-turbo | 官方原生 |
+| **月之暗面 Kimi** | moonshot-v1-8k/32k/128k | 长上下文 |
+| **智谱 GLM** | glm-4-flash/plus/air | 有免费额度 |
+| **通义千问** | qwen-turbo/plus/max | 阿里云 |
+| **自定义** | 任何 OpenAI 兼容 API | 完全兼容 |
+
+**AI 功能列表**：
+- 💬 **AI 学习助手** - 真实对话 AI，支持上下文记忆
+- ✍️ **AI 智能出题** - 根据知识点生成高质量题目
+- 🔍 **AI 错题诊断** - 个性化诊断报告 + 改进建议
+- 📖 **AI 解析生成** - 详细解题思路和步骤
+- 📝 **AI 智能组卷** - 根据知识点自动组卷
+
+### 📊 数据分析
+
+- 学习概览（Redis 缓存加速）
+- 成绩趋势图表 · 难度分布 · 知识点掌握度
+- 全班排名 · 个人学习报告
+- PDF 导出（试卷、错题本、开发记录）
+
+### 💬 社区互动 ⭐
+
+- **精美讨论区**：渐变头部、多彩头像、相对时间、热门标签
+- 讨论/回复/点赞 · 热门/最新排序
+- 教师批注 + 未读通知
+- 分享功能（链接生成）
+- 实时 WebSocket 通知
+
+## 🎨 UI 设计亮点
+
+- **暗色渐变侧边栏** - 从 Slate 到 Indigo 的深色渐变，分组导航
+- **毛玻璃卡片** - `backdrop-blur` + 半透明白色
+- **现代登录页** - 暗色渐变 + 光晕装饰 + 毛玻璃卡片
+- **流畅动画** - Framer Motion 页面切换、staggered 入场
+- **响应式设计** - 完美适配桌面/平板/移动端
+- **Noto Sans SC 字体** - 优雅的中文显示
+
+## 🛠 技术栈
 
 ### 后端
-- **FastAPI** - Python Web 框架
-- **SQLAlchemy** - ORM 框架
-- **Pydantic** - 数据验证
-- **JWT** - 身份认证
-- **bcrypt** - 密码加密
+- **FastAPI** - 现代 Python Web 框架
+- **SQLAlchemy** - ORM 数据库操作
+- **SQLite / MySQL** - 数据库（可切换）
+- **JWT** - Token 认证
+- **httpx** - 异步 HTTP 客户端（AI API 调用）
+- **ReportLab** - PDF 生成
+- **Redis** - 缓存（可选）
+- **WebSocket** - 实时通信
 
-### 数据库
-- **MySQL 8.0** - 关系型数据库
-- **Redis 7** - 缓存数据库
+### 前端
+- **React 18** - UI 框架
+- **Vite** - 极速构建工具
+- **Tailwind CSS** - 原子化 CSS
+- **Framer Motion** - 流畅动画
+- **Zustand** - 状态管理
+- **React Router** - 路由
+- **Axios** - HTTP 客户端
+- **React Icons** - 图标库
 
-### 部署工具
-- **Docker** - 容器化部署
-- **Docker Compose** - 多容器编排
-
-## 项目结构
-
-```
-考试1/
-├── frontend/                # 前端项目
-│   ├── src/
-│   │   ├── components/     # 公共组件
-│   │   ├── pages/          # 页面组件
-│   │   ├── stores/         # 状态管理
-│   │   ├── services/       # API 服务
-│   │   ├── App.jsx         # 路由配置
-│   │   └── main.jsx        # 入口文件
-│   ├── package.json
-│   └── vite.config.js
-├── backend/                 # 后端项目
-│   ├── app/
-│   │   ├── api/            # API 路由
-│   │   ├── models.py       # 数据模型
-│   │   ├── schemas.py      # 数据验证
-│   │   ├── auth.py         # 认证工具
-│   │   ├── config.py       # 配置管理
-│   │   ├── database.py     # 数据库连接
-│   │   └── main.py         # 应用入口
-│   ├── requirements.txt
-│   └── .env
-├── docker-compose.yml       # Docker 编排配置
-└── README.md
-```
-
-## 快速开始
+## 🚀 快速开始
 
 ### 环境要求
-
-- **Node.js** >= 18.0.0
-- **Python** >= 3.10
-- **Docker** >= 20.0.0
-- **Docker Compose** >= 2.0.0
+- Python 3.9+
+- Node.js 18+
+- Git
 
 ### 1. 克隆项目
 
@@ -99,201 +105,148 @@ git clone https://github.com/zhongxuzi/exam-system.git
 cd exam-system
 ```
 
-### 2. 启动数据库
-
-```bash
-# 使用 Docker Compose 启动 MySQL 和 Redis
-docker-compose up -d
-```
-
-MySQL 和 Redis 服务将在后台运行：
-- MySQL: `localhost:3306` (用户名: root, 密码: password, 数据库: exam_db)
-- Redis: `localhost:6379`
-
-### 3. 启动后端
+### 2. 启动后端
 
 ```bash
 cd backend
-
-# 创建虚拟环境（推荐）
-python -m venv venv
-# Windows
-venv\Scripts\activate
-# Linux/Mac
-source venv/bin/activate
-
-# 安装依赖
 pip install -r requirements.txt
-
-# 配置环境变量
-cp .env.example .env
-# 编辑 .env 文件配置数据库连接等信息
-
-# 启动服务
-python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8100
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8100
 ```
 
-后端服务将在 http://localhost:8100 启动
-API 文档：http://localhost:8100/docs
+后端运行在 `http://localhost:8100`，API 文档：`http://localhost:8100/docs`
 
-### 4. 启动前端
+### 3. 启动前端
 
 ```bash
 cd frontend
-
-# 安装依赖
 npm install
-
-# 启动开发服务器
 npm run dev
 ```
 
-前端应用将在 http://localhost:5273 启动
+前端运行在 `http://localhost:5273`
 
-### 5. 访问应用
+### 4. 默认账号
 
-打开浏览器访问 http://localhost:5273，使用测试账号登录：
+| 角色 | 邮箱 | 密码 |
+|------|------|------|
+| 管理员 | admin@example.com | admin123 |
+| 教师 | teacher@example.com | teacher123 |
+| 学生 | student@example.com | student123 |
 
-- 管理员：`admin@example.com` / `admin123`
-- 教师：`teacher@example.com` / `teacher123`
-- 学生：`student@example.com` / `student123`
+### 5. 配置 AI 服务（推荐）
 
-## 环境变量配置
+1. 登录后进入 **智能 → AI 配置**
+2. 点击 **添加配置**
+3. 选择服务商（推荐 DeepSeek）
+4. 填入你的 API Key
+5. 测试连接 → 设为默认
+6. 现在 AI 助手、AI 出题、错题诊断全部使用真实 AI！
 
-### 后端环境变量 (.env)
+**申请 API Key**：
+- [DeepSeek](https://platform.deepseek.com/api_keys) - 便宜好用 ⭐
+- [月之暗面](https://platform.moonshot.cn/console/api-keys)
+- [智谱 GLM](https://open.bigmodel.cn/usercenter/apikeys) - 有免费额度
+- [通义千问](https://dashscope.console.aliyun.com/apiKey)
+- [OpenAI](https://platform.openai.com/api-keys)
 
-```env
-# 数据库连接
-DATABASE_URL=mysql+pymysql://root:password@localhost:3306/exam_db
+## 📁 项目结构
 
-# JWT 密钥（生产环境请更换）
-SECRET_KEY=your-secret-key-here-change-in-production
-
-# 允许的前端域名
-ALLOWED_ORIGINS=http://localhost:5273,http://localhost:3000
+```
+考试1/
+├── backend/                    # 后端 (FastAPI)
+│   ├── app/
+│   │   ├── api/               # API 路由
+│   │   │   ├── auth.py        # 认证
+│   │   │   ├── questions.py   # 题库
+│   │   │   ├── exams.py       # 考试
+│   │   │   ├── ai.py          # AI 功能
+│   │   │   ├── ai_config.py   # AI 配置管理 ⭐
+│   │   │   ├── export.py      # PDF 导出
+│   │   │   └── ...
+│   │   ├── models.py          # 数据模型
+│   │   ├── schemas.py         # Pydantic 模式
+│   │   ├── ai_service.py      # AI 客户端 ⭐
+│   │   ├── pdf_export.py      # PDF 生成
+│   │   ├── auth.py            # JWT 认证
+│   │   └── main.py            # 入口
+│   ├── requirements.txt
+│   └── exam_db.sqlite         # 数据库
+├── frontend/                   # 前端 (React + Vite)
+│   ├── src/
+│   │   ├── pages/             # 页面组件（19 个）
+│   │   │   ├── Login.jsx      # 登录页
+│   │   │   ├── Dashboard.jsx  # 仪表盘
+│   │   │   ├── AIConfig.jsx   # AI 配置 ⭐
+│   │   │   ├── Social.jsx     # 社区 ⭐
+│   │   │   └── ...
+│   │   ├── components/        # 通用组件
+│   │   ├── stores/            # Zustand 状态
+│   │   ├── services/          # API 客户端
+│   │   └── App.jsx
+│   ├── package.json
+│   └── vite.config.js
+└── README.md
 ```
 
-## API 接口
+## 📈 项目状态
 
-### 认证接口
-- `POST /auth/register` - 用户注册
-- `POST /auth/login` - 用户登录
-- `GET /auth/me` - 获取当前用户信息
-- `PUT /auth/profile` - 更新个人资料
+| 类别 | 数量 | 状态 |
+|------|------|------|
+| 后端 API 路由文件 | 15 个 | ✅ 完成 |
+| API 端点总数 | 70+ | ✅ 全部连通 |
+| 前端页面 | 19 个 | ✅ 全面 UI 改造 |
+| 数据库模型 | 14 个 | ✅ 完成 |
+| AI 服务商支持 | 6 个 | ✅ 真实接入 |
+| 题型支持 | 5 种 | ✅ 全部实现 |
 
-### 题库接口
-- `GET /questions` - 获取题目列表
-- `POST /questions` - 创建题目
-- `GET /questions/{id}` - 获取题目详情
-- `PUT /questions/{id}` - 更新题目
-- `DELETE /questions/{id}` - 删除题目
+## 🎯 已实现的功能对照
 
-### 考试接口
-- `GET /exams` - 获取考试列表
-- `POST /exams` - 创建考试
-- `GET /exams/{id}` - 获取考试详情
-- `POST /exams/{id}/submit` - 提交考试答案
+| 需求项 | 状态 |
+|--------|------|
+| 用户管理 + RBAC | ✅ 完成 |
+| 题库管理（5 种题型） | ✅ 完成 |
+| 考试管理 + 防作弊 | ✅ 完成 |
+| 收藏 + 错题本 | ✅ 完成 |
+| 学习计划 + 提醒 | ✅ 完成 |
+| 知识点图谱 + 推荐 | ✅ 完成 |
+| 社交讨论 + 分享 | ✅ 完成 |
+| 教师批注 + 通知 | ✅ 完成 |
+| 数据分析 + 报告 | ✅ 完成 |
+| PDF 导出 | ✅ 完成（ReportLab）|
+| **真实 AI 接入** | ✅ **完成（6 个服务商）** |
+| **AI 用户自定义配置** | ✅ **完成** |
+| WebSocket 实时通信 | ✅ 完成 |
+| 现代化 UI | ✅ 完成（毛玻璃 + 渐变）|
 
-### AI 接口
-- `POST /ai/chat` - AI 对话
-- `POST /ai/generate-questions` - AI 生成题目
-- `POST /ai/generate-analysis` - AI 生成解析
-- `POST /ai/analyze-wrong-questions` - AI 错题诊断
-- `POST /ai/generate-exam` - AI 智能组卷
+## 📝 更新日志
 
-### 数据分析接口
-- `GET /stats/overview` - 获取统计概览
-- `GET /stats/scores` - 获取成绩统计
-- `GET /stats/knowledge-points` - 获取知识点统计
+### v2.0 (2025-10)
+- ✨ 接入真实 AI API（6 个服务商）
+- ✨ 用户自定义 AI 配置管理
+- 🎨 全面 UI 改造（19 个页面）
+- 🎨 社区页面全新设计
+- ✨ 填空题题型支持
+- ✨ PDF 导出（试卷/错题/开发记录）
+- ✨ Token 24 小时 + 自动刷新
+- 🐛 修复多处 API 路由冲突
 
-### 其他接口
-- `GET/POST /favorites` - 收藏管理
-- `GET/POST /wrong-questions` - 错题管理
-- `GET/POST /plans` - 学习计划管理
-- `GET/POST /comments` - 教师批注管理
-- `GET/POST /social/discussions` - 社区讨论
-- `GET/POST /dev-logs` - 开发记录
+### v1.0
+- 基础功能框架搭建
 
-完整 API 文档请访问：http://localhost:8100/docs
+## 📄 License
 
-## 生产环境部署
+MIT
 
-### 使用 Docker 部署
+## 🙏 致谢
 
-```bash
-# 构建并启动所有服务
-docker-compose -f docker-compose.prod.yml up -d --build
-```
+感谢所有开源项目的贡献者。
 
-### 手动部署
+---
 
-1. **前端构建**
-```bash
-cd frontend
-npm run build
-# 将 dist 目录部署到 Nginx
-```
+<div align="center">
 
-2. **后端部署**
-```bash
-cd backend
-pip install -r requirements.txt
-uvicorn app.main:app --host 0.0.0.0 --port 8100 --workers 4
-```
+**如果这个项目对你有帮助，请给一个 ⭐ Star！**
 
-3. **Nginx 配置示例**
-```nginx
-server {
-    listen 80;
-    server_name your-domain.com;
+Made with ❤️ · Powered by FastAPI + React
 
-    # 前端静态文件
-    location / {
-        root /path/to/frontend/dist;
-        try_files $uri $uri/ /index.html;
-    }
-
-    # API 代理
-    location /api {
-        proxy_pass http://localhost:8100;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
-}
-```
-
-## 开发说明
-
-### 添加新页面
-
-1. 在 `frontend/src/pages/` 创建新页面组件
-2. 在 `App.jsx` 添加路由配置
-3. 在 `Layout.jsx` 添加导航菜单
-
-### 添加新 API
-
-1. 在 `backend/app/api/` 创建新的路由文件
-2. 在 `backend/app/main.py` 注册路由
-3. 在 `backend/app/schemas.py` 添加数据验证模型
-
-## 常见问题
-
-### Q: 数据库连接失败
-A: 请确保 MySQL 服务已启动，并检查 `.env` 文件中的数据库配置。
-
-### Q: 前端无法访问后端 API
-A: 请确保后端服务已启动，并检查 `vite.config.js` 中的代理配置。
-
-### Q: Docker 启动失败
-A: 请确保 Docker Desktop 已启动，并且端口 3306 和 6379 未被占用。
-
-### Q: 测试账号无法登录
-A: 请确保已运行种子数据初始化脚本：`cd backend && python init_seed.py`
-
-## 许可证
-
-MIT License
-
-## 联系方式
-
-如有问题或建议，请提交 Issue 或联系项目维护者。
+</div>
