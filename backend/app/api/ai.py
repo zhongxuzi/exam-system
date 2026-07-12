@@ -370,60 +370,165 @@ async def generate_exam(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """AI 智能组卷"""
+    """AI 智能组卷 - 使用真实 AI 生成试卷"""
     if not request.knowledge_points:
         raise HTTPException(status_code=400, detail="请至少指定一个知识点")
 
-    query = db.query(Question)
-    filters = [
-        cast(Question.knowledge_points, SqlString).contains(f'"{kp}"')
-        for kp in request.knowledge_points
-    ]
-    query = query.filter(or_(*filters))
-    matched = query.all()
+    kps = request.knowledge_points
+    client = get_user_ai_client(db, current_user.user_id)
+    model_used = "mock-ai"
+    exam_data = None
 
-    if len(matched) < request.question_count:
-        extra = db.query(Question).filter(
-            ~Question.question_id.in_([q.question_id for q in matched])
-        ).limit(request.question_count - len(matched)).all()
-        matched = matched + extra
+    if client:
+        # 使用真实 AI 生成试卷结构
+        prompt = f"""你是一位资深出题专家。请根据以下要求生成一份试卷：
 
-    matched = matched[:request.question_count]
-    if not matched:
-        raise HTTPException(status_code=400, detail="题库中没有可用题目，请先添加题目")
+知识点范围：{', '.join(kps)}
+题目数量：{request.question_count} 道
+试卷总分数：{request.total_score} 分
+考试时长：{request.duration} 分钟
 
-    per_score = request.total_score // len(matched)
-    question_scores = {q.question_id: per_score for q in matched}
-    remainder = request.total_score - per_score * len(matched)
-    if remainder > 0 and matched:
-        question_scores[matched[0].question_id] += remainder
+请从现有题库知识点出发，设计试卷的整体结构。返回 JSON 格式：
+{{
+  "title": "试卷标题",
+  "description": "试卷描述（涵盖的知识点说明）",
+  "sections": [
+    {{"type": "single_choice", "count": 题目数, "score_per": 每题分数}},
+    {{"type": "multiple_choice", "count": 题目数, "score_per": 每题分数}},
+    {{"type": "fill_blank", "count": 题目数, "score_per": 每题分数}},
+    {{"type": "text", "count": 题目数, "score_per": 每题分数}}
+  ]
+}}
 
-    exam_data = {
-        "title": request.title or f"AI 智能组卷 - {', '.join(request.knowledge_points[:3])}",
-        "description": f"涵盖知识点：{', '.join(request.knowledge_points)}",
-        "duration": request.duration,
-        "total_score": request.total_score,
-        "question_ids": [q.question_id for q in matched],
-        "question_scores": question_scores,
-        "questions": [
-            {
-                "question_id": q.question_id,
-                "content": q.content,
-                "type": q.type,
-                "difficulty": q.difficulty,
-                "score": question_scores[q.question_id],
+要求：
+1. 题目总数严格等于 {request.question_count}
+2. 各题型分数合理分配，总分严格等于 {request.total_score}
+3. 试卷标题有意义，反映知识点范围
+4. 只返回 JSON，不要任何解释文字"""
+
+        try:
+            result = await client.chat(
+                messages=[
+                    {"role": "system", "content": "你是专业出题专家，严格按JSON格式返回。"},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.7,
+                max_tokens=1500,
+                response_format='json'
+            )
+            model_used = client.model
+            sections = json.loads(result['content'])
+            title = sections.get("title", f"AI 智能组卷 - {', '.join(kps[:3])}")
+
+            # 根据 AI 生成的试卷结构从数据库选题
+            all_selected = []
+            question_scores = {}
+            for section in sections.get("sections", []):
+                q_type = section.get("type", "single_choice")
+                count = section.get("count", 0)
+                score_per = section.get("score_per", 5)
+
+                candidates = db.query(Question).filter(
+                    Question.type == q_type,
+                    cast(Question.knowledge_points, SqlString).contains(f'"{kps[0]}"')
+                ).all()
+
+                # 如果匹配的不足，放宽条件
+                if len(candidates) < count:
+                    candidates = db.query(Question).filter(
+                        Question.type == q_type
+                    ).all()
+
+                selected = candidates[:count]
+                for q in selected:
+                    question_scores[str(q.question_id)] = score_per
+                all_selected.extend(selected)
+
+                # 如果还是不够，补充其他题型题目
+                while len(all_selected) < request.question_count:
+                    extra = db.query(Question).filter(
+                        ~Question.question_id.in_([q.question_id for q in all_selected])
+                    ).first()
+                    if not extra:
+                        break
+                    question_scores[str(extra.question_id)] = request.total_score // request.question_count
+                    all_selected.append(extra)
+
+            description = sections.get("description", f"涵盖知识点：{', '.join(kps)}")
+            exam_data = {
+                "title": title,
+                "description": description,
+                "duration": request.duration,
+                "total_score": request.total_score,
+                "question_ids": [q.question_id for q in all_selected],
+                "question_scores": question_scores,
+                "questions": [
+                    {
+                        "question_id": q.question_id,
+                        "content": q.content,
+                        "type": q.type,
+                        "difficulty": q.difficulty,
+                        "score": question_scores.get(str(q.question_id), 5),
+                    }
+                    for q in all_selected
+                ],
             }
-            for q in matched
-        ],
-    }
+        except Exception as e:
+            # AI 调用失败，降级到常规选题
+            pass
+
+    # 降级方案：按知识点筛选
+    if not exam_data:
+        query = db.query(Question)
+        filters = [
+            cast(Question.knowledge_points, SqlString).contains(f'"{kp}"')
+            for kp in kps
+        ]
+        query = query.filter(or_(*filters))
+        matched = query.all()
+
+        if len(matched) < request.question_count:
+            extra = db.query(Question).filter(
+                ~Question.question_id.in_([q.question_id for q in matched])
+            ).limit(request.question_count - len(matched)).all()
+            matched = matched + extra
+
+        matched = matched[:request.question_count]
+        if not matched:
+            raise HTTPException(status_code=400, detail="题库中没有可用题目，请先添加题目")
+
+        per_score = request.total_score // len(matched)
+        question_scores = {q.question_id: per_score for q in matched}
+        remainder = request.total_score - per_score * len(matched)
+        if remainder > 0 and matched:
+            question_scores[matched[0].question_id] += remainder
+
+        exam_data = {
+            "title": request.title or f"AI 智能组卷 - {', '.join(kps[:3])}",
+            "description": f"涵盖知识点：{', '.join(kps)}",
+            "duration": request.duration,
+            "total_score": request.total_score,
+            "question_ids": [q.question_id for q in matched],
+            "question_scores": question_scores,
+            "questions": [
+                {
+                    "question_id": q.question_id,
+                    "content": q.content,
+                    "type": q.type,
+                    "difficulty": q.difficulty,
+                    "score": question_scores[q.question_id],
+                }
+                for q in matched
+            ],
+        }
 
     generation = AIGeneration(
         user_id=current_user.user_id,
         type="exam",
-        prompt=f"智能组卷：{request.knowledge_points}",
+        prompt=f"智能组卷：{kps}",
         result=exam_data,
-        model="mock-ai",
-        tokens_used=800
+        model=model_used,
+        tokens_used=len(str(exam_data))
     )
     db.add(generation)
     db.commit()

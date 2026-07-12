@@ -3,12 +3,16 @@ class WS {
     this.ws = null
     this.listeners = new Map()
     this.reconnectTimer = null
+    this.userId = null
+    this.token = null
   }
 
-  connect(userId) {
+  connect(userId, token) {
     if (this.ws) this.ws.close()
+    this.userId = userId
+    this.token = token
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    this.ws = new WebSocket(`${protocol}//${window.location.hostname}:8100/ws/${userId}`)
+    this.ws = new WebSocket(`${protocol}//${window.location.hostname}:8100/ws/${userId}?token=${token}`)
 
     this.ws.onmessage = (e) => {
       try {
@@ -19,7 +23,10 @@ class WS {
     }
 
     this.ws.onclose = () => {
-      this.reconnectTimer = setTimeout(() => this.connect(userId), 5000)
+      if (!this.token) return
+      this.reconnectTimer = setTimeout(() => {
+        if (this.token) this.connect(this.userId, this.token)
+      }, 5000)
     }
 
     // 心跳
@@ -42,6 +49,8 @@ class WS {
     clearTimeout(this.reconnectTimer)
     this.ws?.close()
     this.ws = null
+    this.userId = null
+    this.token = null
   }
 }
 

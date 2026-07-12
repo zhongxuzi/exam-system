@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAuthStore } from '../stores/authStore'
+import { ws } from '../services/websocket'
 import api from '../services/api'
 import {
   FiHome, FiBook, FiFileText, FiHeart, FiXCircle,
@@ -55,6 +56,16 @@ export default function Layout() {
     const timer = setInterval(loadUnread, 30000)
     return () => clearInterval(timer)
   }, [])
+
+  // 连接 WebSocket（实时通知）
+  useEffect(() => {
+    const token = useAuthStore.getState().token
+    const userId = user?.user_id
+    if (token && userId) {
+      ws.connect(userId, token)
+    }
+    return () => ws.disconnect()
+  }, [user?.user_id])
 
   useEffect(() => {
     setSidebarOpen(false)
