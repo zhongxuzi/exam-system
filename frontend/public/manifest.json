@@ -1,0 +1,25 @@
+{
+  "name": "智慧题库 · 在线考试系统",
+  "short_name": "智慧题库",
+  "description": "智能在线考试平台，支持题库管理、AI 助学、错题分析",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#6366f1",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/assets/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "categories": ["education", "productivity"],
+  "lang": "zh-CN",
+  "scope": "/"
+}

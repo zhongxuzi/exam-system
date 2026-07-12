@@ -2,11 +2,12 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
-from typing import Optional, Literal, List
+from typing import Optional, Literal
 
 from ..database import get_db
 from ..models import AIConfig, User
 from ..auth import get_current_user
+from ..crypto import encrypt_key, decrypt_key, is_encrypted
 from ..ai_service import AIClient
 
 router = APIRouter(prefix="/ai-config", tags=["AI配置"])
@@ -41,13 +42,21 @@ def _mask_key(key: str) -> str:
     return key[:6] + "***" + key[-4:]
 
 
-def _serialize(c: AIConfig, hide_key: bool = True):
+def _get_plain_key(stored: str) -> str:
+    """从数据库取出明文 API Key"""
+    if is_encrypted(stored):
+        return decrypt_key(stored)
+    return stored
+
+
+def _serialize(c: AIConfig):
+    """序列化配置（始终脱敏）"""
     return {
         "config_id": c.config_id,
         "provider": c.provider,
         "name": c.name,
         "api_base": c.api_base,
-        "api_key": _mask_key(c.api_key) if hide_key else c.api_key,
+        "api_key": _mask_key(_get_plain_key(c.api_key)),
         "model": c.model,
         "temperature": c.temperature,
         "max_tokens": c.max_tokens,
@@ -55,6 +64,11 @@ def _serialize(c: AIConfig, hide_key: bool = True):
         "is_active": bool(c.is_active),
         "created_at": c.created_at.isoformat() if c.created_at else None,
     }
+
+
+def _store_key(plaintext: str) -> str:
+    """将 API Key 加密后存入数据库"""
+    return encrypt_key(plaintext)
 
 
 @router.get("/")
@@ -91,7 +105,7 @@ async def create_config(
         user_id=current_user.user_id,
         provider=data.provider,
         name=data.name,
-        api_key=data.api_key,
+        api_key=_store_key(data.api_key),  # 加密存储
         api_base=data.api_base,
         model=data.model,
         temperature=data.temperature,
@@ -129,6 +143,8 @@ async def update_config(
     for field, value in data.dict(exclude_unset=True).items():
         if field in ('is_default', 'is_active'):
             setattr(config, field, 1 if value else 0)
+        elif field == 'api_key':
+            setattr(config, field, _store_key(value))  # 加密存储
         else:
             setattr(config, field, value)
 
@@ -169,9 +185,10 @@ async def test_config(
     if not config:
         raise HTTPException(status_code=404, detail="配置不存在")
 
+    # 解密后使用
     client = AIClient(
         provider=config.provider,
-        api_key=config.api_key,
+        api_key=_get_plain_key(config.api_key),
         api_base=config.api_base,
         model=config.model
     )

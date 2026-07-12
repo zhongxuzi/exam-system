@@ -1,26 +1,70 @@
-"""API 限流中间件"""
+"""API 限流中间件 - 基于 Redis（支持多实例）"""
 import time
-from collections import defaultdict
+import logging
 from fastapi import Request, HTTPException
+
+logger = logging.getLogger(__name__)
 
 
 class RateLimiter:
-    def __init__(self, requests_per_minute: int = 60):
-        self.requests_per_minute = requests_per_minute
-        self.requests: dict[str, list[float]] = defaultdict(list)
+    def __init__(self, redis_client=None):
+        self.redis = redis_client
 
-    def is_allowed(self, key: str) -> bool:
+    def is_allowed(self, key: str, limit: int, window: int = 60) -> bool:
+        """滑动窗口限流"""
         now = time.time()
-        window = 60  # 1 分钟窗口
-        self.requests[key] = [t for t in self.requests[key] if now - t < window]
-        if len(self.requests[key]) >= self.requests_per_minute:
+        window_key = f"rate:{key}"
+
+        if self.redis:
+            try:
+                # 使用 ZSET 存储时间戳，实现滑动窗口
+                pipe = self.redis.pipeline()
+                # 移除窗口外的数据
+                pipe.zremrangebyscore(window_key, 0, now - window)
+                # 统计当前窗口内请求数
+                pipe.zcard(window_key)
+                results = pipe.execute()
+                current_count = results[1]
+
+                if current_count >= limit:
+                    return False
+
+                # 添加当前请求时间戳
+                self.redis.zadd(window_key, {f"{now}:{id(self)}:{current_count}": now})
+                self.redis.expire(window_key, window + 1)
+                return True
+            except Exception as e:
+                logger.warning(f"Redis rate limiter failed, falling back: {e}")
+        else:
+            logger.warning("Redis not available, using in-memory limiter (unsafe for multi-instance)")
+
+        # 降级到内存限流（仅限单进程开发环境）
+        return self._memory_check(key, limit, window)
+
+    def _memory_check(self, key: str, limit: int, window: int) -> bool:
+        """内存限流（降级方案）"""
+        if not hasattr(self, '_memory_cache'):
+            self._memory_cache = {}
+        now = time.time()
+        if key not in self._memory_cache:
+            self._memory_cache[key] = []
+        self._memory_cache[key] = [t for t in self._memory_cache[key] if now - t < window]
+        if len(self._memory_cache[key]) >= limit:
             return False
-        self.requests[key].append(now)
+        self._memory_cache[key].append(now)
         return True
 
 
-limiter = RateLimiter(requests_per_minute=200)
-auth_limiter = RateLimiter(requests_per_minute=30)  # 登录注册限流
+# 创建全局限流器（Redis 实例将在 main.py 中注入）
+limiter = RateLimiter()
+auth_limiter = RateLimiter()
+
+
+def init_rate_limiter(redis_client):
+    """注入 Redis 客户端"""
+    global limiter, auth_limiter
+    limiter.redis = redis_client
+    auth_limiter.redis = redis_client
 
 
 async def rate_limit_middleware(request: Request, call_next):
@@ -30,10 +74,10 @@ async def rate_limit_middleware(request: Request, call_next):
 
     # 认证接口更严格
     if "/auth/login" in path or "/auth/register" in path:
-        if not auth_limiter.is_allowed(client_ip):
+        if not auth_limiter.is_allowed(f"auth:{client_ip}", limit=30):
             raise HTTPException(status_code=429, detail="请求过于频繁，请稍后再试")
     else:
-        if not limiter.is_allowed(client_ip):
+        if not limiter.is_allowed(f"api:{client_ip}", limit=200):
             raise HTTPException(status_code=429, detail="请求过于频繁，请稍后再试")
 
     response = await call_next(request)

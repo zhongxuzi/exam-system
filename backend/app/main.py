@@ -8,7 +8,8 @@ import jwt
 
 from .config import settings
 from .database import engine, Base, SessionLocal
-from .rate_limit import rate_limit_middleware
+from .rate_limit import rate_limit_middleware, init_rate_limiter
+from .cache import redis_client, REDIS_AVAILABLE
 from .auth import get_current_user
 from .api import (
     auth, questions, favorites, wrong_questions, exams, plans,
@@ -31,6 +32,13 @@ try:
     run_migrations()
 except Exception as e:
     logger.warning(f"迁移执行失败：{e}")
+
+# 初始化 Redis 限流
+if REDIS_AVAILABLE and redis_client:
+    init_rate_limiter(redis_client)
+    logger.info("Redis 限流器已初始化")
+else:
+    logger.warning("Redis 不可用，限流器使用内存模式（仅限开发环境）")
 
 app = FastAPI(
     title="在线考试题库系统 API",

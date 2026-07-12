@@ -1,18 +1,28 @@
 version: '3.8'
 
 services:
+  # ===== 数据库 =====
   mysql:
     image: mysql:8.0
     container_name: exam-mysql
     environment:
-      MYSQL_ROOT_PASSWORD: password
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-xQ8#mK2!nV7pL4wR}
       MYSQL_DATABASE: exam_db
+      MYSQL_USER: exam_user
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-aB3$cD5%eF7gH9jK}
     ports:
       - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
-    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-xQ8#mK2!nV7pL4wR}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
+  # ===== 缓存 =====
   redis:
     image: redis:7-alpine
     container_name: exam-redis
@@ -20,6 +30,55 @@ services:
       - "6379:6379"
     volumes:
       - redis_data:/data
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-rT8yU2iO3pA5sD6f}
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-rT8yU2iO3pA5sD6f}", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # ===== 后端 API =====
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: exam-backend
+    ports:
+      - "8100:8100"
+    environment:
+      - DATABASE_URL=mysql+pymysql://exam_user:${MYSQL_PASSWORD:-aB3$cD5%eF7gH9jK}@mysql:3306/exam_db
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-rT8yU2iO3pA5sD6f}@redis:6379/0
+      - SECRET_KEY=${SECRET_KEY:-change-me-in-production-use-openssl-rand-hex-32}
+      - DEBUG=${DEBUG:-false}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:5273,http://localhost:3000,http://localhost}
+      - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD:-rT8yU2iO3pA5sD6f}@redis:6379/1
+      - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD:-rT8yU2iO3pA5sD6f}@redis:6379/2
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8100/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ===== 前端 =====
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: exam-frontend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - backend
+    restart: unless-stopped
 
 volumes:
   mysql_data:
