@@ -2,11 +2,11 @@
 
 <div align="center">
 
-**一个功能完整、UI 精美的智能在线考试题库系统**
+**一个功能完整、生产级部署的智能在线考试题库系统**
 
-支持真实 AI 接入 · 多角色权限 · 题库/考试/错题/社区/AI 助手一站式
+支持真实 AI 接入 · 多角色 RBAC 权限 · 5 种题型 · 考试/社区/AI 一站式
 
-[功能特性](#-功能特性) · [技术栈](#-技术栈) · [快速开始](#-快速开始) · [截图预览](#-截图预览)
+[功能特性](#-功能特性) · [技术栈](#-技术栈) · [快速开始](#-快速开始) · [生产部署](#-生产部署) · [项目结构](#-项目结构)
 
 </div>
 
@@ -18,16 +18,16 @@
 
 | 模块 | 说明 |
 |------|------|
-| **用户管理** | 注册/登录/JWT 认证/RBAC 权限（学生/教师/管理员/开发者）/24 小时 Token + 自动刷新 |
-| **题库管理** | 单选/多选/**填空题**/主观题/编程题，5 种题型，支持批量导入、标签、难度、科目分类 |
-| **考试中心** | 创建/发布/归档、定时/练习/模拟模式、随机抽题、防作弊乱序、自动+手动评分 |
-| **收藏 & 错题本** | 一键收藏、自动记录错题、错题重练、笔记、错题分析 |
+| **用户管理** | 注册/登录/双 Token 认证（access_token 内存 + refresh_token HttpOnly Cookie）/RBAC 权限（学生/教师/管理员/开发者） |
+| **题库管理** | 单选/多选/填空题/主观题/编程题，支持批量导入、标签、难度、科目分类、搜索筛选 |
+| **考试中心** | 创建/发布/归档、定时/练习/模拟模式、随机抽题防作弊、自动+手动评分 |
+| **收藏 & 错题本** | 一键收藏、自动记录错题、错题重练 + 笔记 + 错题分析统计 |
 | **学习计划** | 计划创建、日历视图、任务进度、提醒设置 |
-| **知识点图谱** | 掌握度统计、知识点关联、薄弱点智能推荐 |
+| **知识点图谱** | 掌握度统计、知识点关联图、薄弱点智能推荐练习 |
 
 ### 🤖 真实 AI 智能功能 ⭐
 
-支持用户自定义 API Key，接入多种 AI 服务商：
+支持用户自定义 API Key，接入 6 种 AI 服务商：
 
 | 服务商 | 支持模型 | 特点 |
 |--------|---------|------|
@@ -38,58 +38,89 @@
 | **通义千问** | qwen-turbo/plus/max | 阿里云 |
 | **自定义** | 任何 OpenAI 兼容 API | 完全兼容 |
 
-**AI 功能列表**：
-- 💬 **AI 学习助手** - 真实对话 AI，支持上下文记忆
-- ✍️ **AI 智能出题** - 根据知识点生成高质量题目
+**AI 功能**：
+- 💬 **AI 学习助手** - 真实对话 AI，20 轮上下文记忆
+- ✍️ **AI 智能出题** - 根据知识点生成高质量题目（5 种题型）
 - 🔍 **AI 错题诊断** - 个性化诊断报告 + 改进建议
 - 📖 **AI 解析生成** - 详细解题思路和步骤
 - 📝 **AI 智能组卷** - 根据知识点自动组卷
 
-### 📊 数据分析
+### 📊 数据分析与导出
 
 - 学习概览（Redis 缓存加速）
 - 成绩趋势图表 · 难度分布 · 知识点掌握度
 - 全班排名 · 个人学习报告
-- PDF 导出（试卷、错题本、开发记录）
+- PDF 导出（试卷含答案、错题本、开发记录）
 
 ### 💬 社区互动 ⭐
 
 - **精美讨论区**：渐变头部、多彩头像、相对时间、热门标签
 - 讨论/回复/点赞 · 热门/最新排序
 - 教师批注 + 未读通知
-- 分享功能（链接生成）
+- 分享链接生成
 - 实时 WebSocket 通知
+
+### 🛡️ 生产级安全
+
+- **API Key 加密存储** - Fernet（AES-256）加密，密钥从 SECRET_KEY 派生
+- **HttpOnly Cookie** - Refresh Token 仅通过 HttpOnly Cookie 传输，防 XSS
+- **双 Token 机制** - access_token 15分钟内存 + refresh_token 7天 Cookie
+- **401 自动刷新** - 前端拦截器自动续期，多请求并发排队
+- **限流防刷** - Redis 滑动窗口限流（API 200次/分钟，登录 30次/分钟）
+- **CORS 白名单** - 仅允许配置的来源
+- **安全 Headers** - HSTS/CSP/X-Frame-Options/XSS-Protection
+- **SQL 注入防护** - 全程 SQLAlchemy ORM 参数化查询
+- **密码加密** - bcrypt 哈希存储
 
 ## 🎨 UI 设计亮点
 
-- **暗色渐变侧边栏** - 从 Slate 到 Indigo 的深色渐变，分组导航
+- **暗色渐变侧边栏** - Slate 到 Indigo 深色渐变，分类导航
 - **毛玻璃卡片** - `backdrop-blur` + 半透明白色
 - **现代登录页** - 暗色渐变 + 光晕装饰 + 毛玻璃卡片
 - **流畅动画** - Framer Motion 页面切换、staggered 入场
 - **响应式设计** - 完美适配桌面/平板/移动端
-- **Noto Sans SC 字体** - 优雅的中文显示
+- **Noto Sans SC 字体** - 优雅中文显示
 
 ## 🛠 技术栈
 
 ### 后端
-- **FastAPI** - 现代 Python Web 框架
-- **SQLAlchemy** - ORM 数据库操作
-- **SQLite / MySQL** - 数据库（可切换）
-- **JWT** - Token 认证
-- **httpx** - 异步 HTTP 客户端（AI API 调用）
-- **ReportLab** - PDF 生成
-- **Redis** - 缓存（可选）
-- **WebSocket** - 实时通信
+| 技术 | 用途 |
+|------|------|
+| **FastAPI** | 异步 Web 框架 |
+| **SQLAlchemy** | ORM 数据库操作 |
+| **SQLite / MySQL 8.0** | 数据库（开发/生产可切换） |
+| **Redis 7** | 缓存 + 限流（滑动窗口 ZSET） |
+| **Gunicorn + Uvicorn** | 生产级 WSGI 多进程部署 |
+| **JWT (python-jose)** | 双 Token 认证 |
+| **httpx** | 异步 AI API 调用 |
+| **ReportLab** | PDF 生成 |
+| **WebSocket** | 实时通信 |
+| **Sentry** | 错误监控 |
+| **Alembic** | 数据库迁移 |
+| **pytest** | 单元测试 |
+| **cryptography (Fernet)** | API Key 加密存储 |
 
 ### 前端
-- **React 18** - UI 框架
-- **Vite** - 极速构建工具
-- **Tailwind CSS** - 原子化 CSS
-- **Framer Motion** - 流畅动画
-- **Zustand** - 状态管理
-- **React Router** - 路由
-- **Axios** - HTTP 客户端
-- **React Icons** - 图标库
+| 技术 | 用途 |
+|------|------|
+| **React 18** | UI 框架 |
+| **Vite 5** | 极速构建 + 代码分包优化 |
+| **Tailwind CSS 3** | 原子化 CSS |
+| **Framer Motion** | 流畅动画 |
+| **Zustand** | 轻量状态管理（内存存储） |
+| **React Router 6** | 路由懒加载 |
+| **Axios** | HTTP 客户端 + 401 自动刷新 |
+| **React Icons** | 图标库 |
+| **Chart.js** | 数据可视化 |
+| **Service Worker** | PWA 离线缓存 |
+
+### 基础设施
+| 技术 | 用途 |
+|------|------|
+| **Docker + Docker Compose** | 容器编排 |
+| **Nginx** | 反向代理 + SSL + Gzip |
+| **GitHub Actions** | CI/CD（测试 + 构建 + 安全扫描） |
+| **Trivy** | 安全漏洞扫描 |
 
 ## 🚀 快速开始
 
@@ -136,55 +167,111 @@ npm run dev
 ### 5. 配置 AI 服务（推荐）
 
 1. 登录后进入 **智能 → AI 配置**
-2. 点击 **添加配置**
-3. 选择服务商（推荐 DeepSeek）
-4. 填入你的 API Key
-5. 测试连接 → 设为默认
-6. 现在 AI 助手、AI 出题、错题诊断全部使用真实 AI！
+2. 点击 **添加配置**，选择服务商（推荐 DeepSeek）
+3. 填入 API Key，测试连接 → 设为默认
+4. AI 助手、出题、错题诊断全部使用真实 AI！
 
 **申请 API Key**：
-- [DeepSeek](https://platform.deepseek.com/api_keys) - 便宜好用 ⭐
+- [DeepSeek](https://platform.deepseek.com/api_keys) ⭐ 便宜好用
 - [月之暗面](https://platform.moonshot.cn/console/api-keys)
-- [智谱 GLM](https://open.bigmodel.cn/usercenter/apikeys) - 有免费额度
+- [智谱 GLM](https://open.bigmodel.cn/usercenter/apikeys) 有免费额度
 - [通义千问](https://dashscope.console.aliyun.com/apiKey)
 - [OpenAI](https://platform.openai.com/api-keys)
+
+## 🏭 生产部署
+
+### 环境变量
+
+```bash
+# 复制生产配置模板
+cp backend/.env.production backend/.env
+
+# 生成随机密钥
+openssl rand -hex 32   # SECRET_KEY
+openssl rand -hex 16   # CRYPTO_SALT, Redis, MySQL 密码
+```
+
+### Docker Compose 一键部署（生产模式）
+
+```bash
+# 生成 SSL 证书（开发环境使用自签名）
+bash nginx/gen-ssl.sh
+
+# 启动所有服务
+docker compose up -d --build
+
+# 查看日志
+docker compose logs -f
+```
+
+服务说明：
+| 服务 | 端口 | 说明 |
+|------|------|------|
+| Nginx | 80/443 | 反向代理 + SSL |
+| Frontend | - | Nginx 静态服务 |
+| Backend | 8100 | Gunicorn 4 workers |
+| MySQL | 3306 | 数据库 |
+| Redis | 6379 | 缓存 + 限流 |
+
+### CI/CD 管道
+
+```yaml
+# GitHub Actions 自动执行：
+# 1. pytest 后端测试
+# 2. vite build 前端构建
+# 3. Trivy 安全扫描
+# 4. Docker 镜像构建测试
+```
 
 ## 📁 项目结构
 
 ```
-考试1/
-├── backend/                    # 后端 (FastAPI)
+exam-system/
+├── backend/                          # 后端 (FastAPI)
 │   ├── app/
-│   │   ├── api/               # API 路由
-│   │   │   ├── auth.py        # 认证
-│   │   │   ├── questions.py   # 题库
-│   │   │   ├── exams.py       # 考试
-│   │   │   ├── ai.py          # AI 功能
-│   │   │   ├── ai_config.py   # AI 配置管理 ⭐
-│   │   │   ├── export.py      # PDF 导出
+│   │   ├── api/                     # API 路由（15 个模块）
+│   │   │   ├── auth.py              # 认证 + Cookie 刷新
+│   │   │   ├── questions.py         # 题库
+│   │   │   ├── exams.py             # 考试
+│   │   │   ├── ai.py                # AI 功能
+│   │   │   ├── ai_config.py         # AI 配置管理 ⭐
+│   │   │   ├── export.py            # PDF 导出
 │   │   │   └── ...
-│   │   ├── models.py          # 数据模型
-│   │   ├── schemas.py         # Pydantic 模式
-│   │   ├── ai_service.py      # AI 客户端 ⭐
-│   │   ├── pdf_export.py      # PDF 生成
-│   │   ├── auth.py            # JWT 认证
-│   │   └── main.py            # 入口
-│   ├── requirements.txt
-│   └── exam_db.sqlite         # 数据库
-├── frontend/                   # 前端 (React + Vite)
+│   │   ├── crypto.py                # API Key 加密 ⭐
+│   │   ├── auth.py                  # JWT 双 Token
+│   │   ├── rate_limit.py            # Redis 限流 ⭐
+│   │   ├── cache.py                 # Redis 缓存
+│   │   ├── ai_service.py            # AI 客户端
+│   │   ├── pdf_export.py            # PDF 生成
+│   │   ├── models.py                # 14 个数据模型
+│   │   ├── schemas.py               # Pydantic 模式
+│   │   ├── migrations.py            # 数据库迁移
+│   │   └── main.py                  # 入口（Sentry/限流/CORS）
+│   ├── tests/                       # 单元测试 ⭐
+│   │   └── test_auth.py
+│   ├── Dockerfile                   # Gunicorn 4 workers
+│   ├── .env.production              # 生产配置模板
+│   └── requirements.txt
+├── frontend/                         # 前端 (React 18 + Vite 5)
 │   ├── src/
-│   │   ├── pages/             # 页面组件（19 个）
-│   │   │   ├── Login.jsx      # 登录页
-│   │   │   ├── Dashboard.jsx  # 仪表盘
-│   │   │   ├── AIConfig.jsx   # AI 配置 ⭐
-│   │   │   ├── Social.jsx     # 社区 ⭐
-│   │   │   └── ...
-│   │   ├── components/        # 通用组件
-│   │   ├── stores/            # Zustand 状态
-│   │   ├── services/          # API 客户端
-│   │   └── App.jsx
-│   ├── package.json
-│   └── vite.config.js
+│   │   ├── pages/                   # 20 个页面（全部懒加载 ⭐）
+│   │   ├── components/              # Layout/EmptyState/LoadingSpinner
+│   │   ├── stores/                  # Zustand 状态管理（内存 Token）
+│   │   ├── services/                # Axios + 401 自动刷新队列 ⭐
+│   │   ├── service-worker.js        # PWA 离线缓存 ⭐
+│   │   └── App.jsx                  # 路由懒加载
+│   ├── public/
+│   │   └── manifest.json            # PWA 清单
+│   ├── nginx.conf                   # 生产 Nginx 配置
+│   └── vite.config.js               # 构建分包优化
+├── nginx/
+│   ├── gen-ssl.sh                   # 自签名证书生成
+│   └── gen-ssl.ps1
+├── .github/workflows/
+│   └── ci-cd.yml                    # CI/CD 管道 ⭐
+├── mysql/
+│   └── init.sql                     # 数据库初始化
+├── docker-compose.yml               # 完整服务编排 ⭐
 └── README.md
 ```
 
@@ -194,39 +281,51 @@ npm run dev
 |------|------|------|
 | 后端 API 路由文件 | 15 个 | ✅ 完成 |
 | API 端点总数 | 70+ | ✅ 全部连通 |
-| 前端页面 | 19 个 | ✅ 全面 UI 改造 |
+| 前端页面 | 20 个 | ✅ 全部懒加载 |
 | 数据库模型 | 14 个 | ✅ 完成 |
 | AI 服务商支持 | 6 个 | ✅ 真实接入 |
 | 题型支持 | 5 种 | ✅ 全部实现 |
+| 生产级部署 | 8 项 | ✅ 已配置 |
 
-## 🎯 已实现的功能对照
+### 生产级安全审计
 
-| 需求项 | 状态 |
-|--------|------|
-| 用户管理 + RBAC | ✅ 完成 |
-| 题库管理（5 种题型） | ✅ 完成 |
-| 考试管理 + 防作弊 | ✅ 完成 |
-| 收藏 + 错题本 | ✅ 完成 |
-| 学习计划 + 提醒 | ✅ 完成 |
-| 知识点图谱 + 推荐 | ✅ 完成 |
-| 社交讨论 + 分享 | ✅ 完成 |
-| 教师批注 + 通知 | ✅ 完成 |
-| 数据分析 + 报告 | ✅ 完成 |
-| PDF 导出 | ✅ 完成（ReportLab）|
-| **真实 AI 接入** | ✅ **完成（6 个服务商）** |
-| **AI 用户自定义配置** | ✅ **完成** |
-| WebSocket 实时通信 | ✅ 完成 |
-| 现代化 UI | ✅ 完成（毛玻璃 + 渐变）|
+| 项目 | 状态 | 说明 |
+|------|------|------|
+| 密码加密 | ✅ | bcrypt 哈希 |
+| API 限流 | ✅ | Redis 滑动窗口 |
+| API Key 加密 | ✅ | Fernet AES-256 |
+| Token 安全 | ✅ | HttpOnly Cookie + 内存 |
+| 401 自动刷新 | ✅ | 拦截器队列 |
+| CSP/安全 Headers | ✅ | Nginx 配置 |
+| HTTPS 配置 | ✅ | Nginx SSL |
+| CORS 白名单 | ✅ | 环境变量配置 |
+| SQL 注入防护 | ✅ | ORM 全程参数化 |
+| 请求体限制 | ✅ | Nginx 10M |
+| 错误监控 | ✅ | Sentry 集成 |
+| 限流降级 | ✅ | Redis 不可用→内存模式 |
 
 ## 📝 更新日志
 
+### v2.1 (2026-07) - 生产级强化
+- 🛡️ **API Key 加密存储** - Fernet AES-256 加密，CRYPTO_SALT 环境变量
+- 🛡️ **HttpOnly Cookie 认证** - Refresh Token 仅 Cookie 传输，防 XSS
+- 🛡️ **Redis 限流器** - 支持多实例共享，滑动窗口 ZSET
+- 🛡️ **Sentry 错误监控** - 生产环境实时告警
+- 🚀 **Gunicorn 多进程** - 4 workers 生产部署
+- 🚀 **CI/CD 管道** - GitHub Actions 测试 + 构建 + 安全扫描
+- 🚀 **PWA 离线缓存** - Service Worker + manifest.json
+- 🚀 **路由懒加载** - 20 个页面全部 React.lazy 分包
+- 🚀 **前端构建优化** - 代码分包（vendor-react/vendor-ui）
+- 📝 **结构化日志** - python-json-logger + 轮转
+- ✅ **pytest 单元测试** - 基础测试框架
+- 🐛 **统一日志** - print → logger 全部替换
+
 ### v2.0 (2025-10)
-- ✨ 接入真实 AI API（6 个服务商）
-- ✨ 用户自定义 AI 配置管理
-- 🎨 全面 UI 改造（19 个页面）
+- ✨ 真实 AI API 接入（6 个服务商用户自定义配置）
+- 🎨 全面 UI 改造（19 个页面毛玻璃 + 渐变设计）
 - 🎨 社区页面全新设计
 - ✨ 填空题题型支持
-- ✨ PDF 导出（试卷/错题/开发记录）
+- ✨ PDF 导出（试卷/错题本/开发记录）
 - ✨ Token 24 小时 + 自动刷新
 - 🐛 修复多处 API 路由冲突
 
