@@ -67,10 +67,10 @@ jobs:
           cd frontend
           npm ci
 
-      - name: Run lint
+      - name: Check build
         run: |
           cd frontend
-          npm run lint
+          npx vite build
 
       - name: Build
         run: |

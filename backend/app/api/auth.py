@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Response, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import Literal
@@ -7,7 +7,7 @@ from ..database import get_db
 from ..models import User
 from ..schemas import UserCreate, UserLogin, UserResponse, TokenResponse, UserUpdate, MessageResponse
 from .. import schemas
-from ..auth import verify_password, get_password_hash, create_access_token, get_current_user
+from ..auth import verify_password, get_password_hash, create_access_token, create_refresh_token, get_current_user
 
 
 class RoleUpdate(BaseModel):
@@ -17,6 +17,19 @@ router = APIRouter(prefix="/auth", tags=["认证"])
 
 # 允许注册的角色白名单
 ALLOWED_REGISTER_ROLES = {"student", "teacher"}
+
+
+def _set_refresh_cookie(response: Response, refresh_token: str):
+    """设置 HttpOnly Refresh Token Cookie"""
+    response.set_cookie(
+        key="refresh_token",
+        value=refresh_token,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        max_age=7 * 24 * 3600,  # 7 天
+        path="/auth/refresh",
+    )
 
 
 @router.post("/register", response_model=TokenResponse)
@@ -54,7 +67,7 @@ async def register(user_data: UserCreate, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=TokenResponse)
-async def login(login_data: UserLogin, db: Session = Depends(get_db)):
+async def login(login_data: UserLogin, response: Response, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == login_data.email).first()
     if not user or not verify_password(login_data.password, user.password_hash):
         raise HTTPException(
@@ -69,14 +82,45 @@ async def login(login_data: UserLogin, db: Session = Depends(get_db)):
         )
 
     access_token = create_access_token(data={"sub": user.user_id})
+    refresh_token = create_refresh_token(data={"sub": user.user_id})
+    _set_refresh_cookie(response, refresh_token)
     return {"access_token": access_token, "token_type": "bearer", "user": user}
 
 
 @router.post("/refresh")
-async def refresh_token(current_user: User = Depends(get_current_user)):
-    """刷新 token"""
-    access_token = create_access_token(data={"sub": current_user.user_id})
-    return {"access_token": access_token, "token_type": "bearer"}
+async def refresh_token(request: Request, response: Response, db: Session = Depends(get_db)):
+    """通过 HttpOnly Cookie 刷新 token"""
+    from jose import JWTError, jwt
+    from ..config import settings
+
+    refresh_token = request.cookies.get("refresh_token")
+    if not refresh_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="未提供刷新令牌"
+        )
+
+    try:
+        payload = jwt.decode(refresh_token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        if payload.get("type") != "refresh":
+            raise HTTPException(status_code=401, detail="无效的刷新令牌")
+        user_id = payload.get("sub")
+        if user_id is None:
+            raise HTTPException(status_code=401, detail="无效的刷新令牌")
+    except JWTError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="刷新令牌已过期或无效"
+        )
+
+    user = db.query(User).filter(User.user_id == user_id).first()
+    if not user or not user.is_active:
+        raise HTTPException(status_code=401, detail="用户不存在或已被禁用")
+
+    new_access_token = create_access_token(data={"sub": user.user_id})
+    new_refresh_token = create_refresh_token(data={"sub": user.user_id})
+    _set_refresh_cookie(response, new_refresh_token)
+    return {"access_token": new_access_token, "token_type": "bearer"}
 
 
 @router.get("/me", response_model=UserResponse)

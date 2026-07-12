@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy import text
 import logging
+import os
 import jwt
 
 from .config import settings
@@ -15,6 +16,16 @@ from .api import (
     auth, questions, favorites, wrong_questions, exams, plans,
     ai, ai_config, stats, comments, knowledge_points, social, dev_logs, export
 )
+
+# Sentry 错误监控
+SENTRY_DSN = os.environ.get("SENTRY_DSN", "")
+if SENTRY_DSN:
+    import sentry_sdk
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        traces_sample_rate=0.1,
+        profiles_sample_rate=0.1,
+    )
 
 # 配置日志
 logging.basicConfig(
@@ -89,7 +100,7 @@ async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
 async def general_exception_handler(request: Request, exc: Exception):
     logger.error(f"Unhandled error: {exc}", exc_info=True)
     import traceback
-    print(f"[ERROR] Unhandled exception: {traceback.format_exc()}")
+    logger.error(f"Unhandled exception: {traceback.format_exc()}")
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={"detail": "服务器内部错误，请稍后重试"}

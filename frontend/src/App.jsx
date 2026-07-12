@@ -1,28 +1,38 @@
-import React, { useEffect } from 'react'
+import React, { Suspense, lazy, useEffect } from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { useAuthStore } from './stores/authStore'
 import Layout from './components/Layout'
-import Login from './pages/Login'
-import Register from './pages/Register'
-import Dashboard from './pages/Dashboard'
-import QuestionBank from './pages/QuestionBank'
-import ExamList from './pages/ExamList'
-import ExamPage from './pages/ExamPage'
-import Favorites from './pages/Favorites'
-import WrongQuestions from './pages/WrongQuestions'
-import StudyPlan from './pages/StudyPlan'
-import AIAssistant from './pages/AIAssistant'
-import Profile from './pages/Profile'
-import Analytics from './pages/Analytics'
-import Comments from './pages/Comments'
-import KnowledgePoints from './pages/KnowledgePoints'
-import Social from './pages/Social'
-import DevLogs from './pages/DevLogs'
-import AdminUsers from './pages/AdminUsers'
-import Ranking from './pages/Ranking'
-import Report from './pages/Report'
-import AIConfig from './pages/AIConfig'
+
+// 路由懒加载
+const Login = lazy(() => import('./pages/Login'))
+const Register = lazy(() => import('./pages/Register'))
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const QuestionBank = lazy(() => import('./pages/QuestionBank'))
+const ExamList = lazy(() => import('./pages/ExamList'))
+const ExamPage = lazy(() => import('./pages/ExamPage'))
+const Favorites = lazy(() => import('./pages/Favorites'))
+const WrongQuestions = lazy(() => import('./pages/WrongQuestions'))
+const StudyPlan = lazy(() => import('./pages/StudyPlan'))
+const AIAssistant = lazy(() => import('./pages/AIAssistant'))
+const Profile = lazy(() => import('./pages/Profile'))
+const Analytics = lazy(() => import('./pages/Analytics'))
+const Comments = lazy(() => import('./pages/Comments'))
+const KnowledgePoints = lazy(() => import('./pages/KnowledgePoints'))
+const Social = lazy(() => import('./pages/Social'))
+const DevLogs = lazy(() => import('./pages/DevLogs'))
+const AdminUsers = lazy(() => import('./pages/AdminUsers'))
+const Ranking = lazy(() => import('./pages/Ranking'))
+const Report = lazy(() => import('./pages/Report'))
+const AIConfig = lazy(() => import('./pages/AIConfig'))
+
+function LoadingFallback() {
+  return (
+    <div className="min-h-screen flex items-center justify-center">
+      <div className="text-gray-400 text-lg animate-pulse">加载中...</div>
+    </div>
+  )
+}
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated, isChecking, token } = useAuthStore()
@@ -46,6 +56,10 @@ class ErrorBoundary extends React.Component {
   }
   static getDerivedStateFromError() {
     return { hasError: true }
+  }
+  componentDidCatch(error, errorInfo) {
+    // 上报错误到监控服务
+    console.error('ErrorBoundary caught an error:', error, errorInfo)
   }
   render() {
     if (this.state.hasError) {
@@ -76,31 +90,31 @@ function App() {
     <ErrorBoundary><Router>
       <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
       <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+        <Route path="/login" element={<Suspense fallback={<LoadingFallback />}><Login /></Suspense>} />
+        <Route path="/register" element={<Suspense fallback={<LoadingFallback />}><Register /></Suspense>} />
         <Route path="/" element={
           <ProtectedRoute>
             <Layout />
           </ProtectedRoute>
         }>
-          <Route index element={<Dashboard />} />
-          <Route path="questions" element={<QuestionBank />} />
-          <Route path="exams" element={<ExamList />} />
-          <Route path="exams/:id" element={<ExamPage />} />
-          <Route path="favorites" element={<Favorites />} />
-          <Route path="wrong-questions" element={<WrongQuestions />} />
-          <Route path="study-plan" element={<StudyPlan />} />
-          <Route path="ai-assistant" element={<AIAssistant />} />
-          <Route path="analytics" element={<Analytics />} />
-          <Route path="comments" element={<Comments />} />
-          <Route path="knowledge-points" element={<KnowledgePoints />} />
-          <Route path="social" element={<Social />} />
-          <Route path="dev-logs" element={<DevLogs />} />
-          <Route path="admin/users" element={<AdminUsers />} />
-          <Route path="ranking" element={<Ranking />} />
-          <Route path="report" element={<Report />} />
-          <Route path="ai-config" element={<AIConfig />} />
-          <Route path="profile" element={<Profile />} />
+          <Route index element={<Suspense fallback={<LoadingFallback />}><Dashboard /></Suspense>} />
+          <Route path="questions" element={<Suspense fallback={<LoadingFallback />}><QuestionBank /></Suspense>} />
+          <Route path="exams" element={<Suspense fallback={<LoadingFallback />}><ExamList /></Suspense>} />
+          <Route path="exams/:id" element={<Suspense fallback={<LoadingFallback />}><ExamPage /></Suspense>} />
+          <Route path="favorites" element={<Suspense fallback={<LoadingFallback />}><Favorites /></Suspense>} />
+          <Route path="wrong-questions" element={<Suspense fallback={<LoadingFallback />}><WrongQuestions /></Suspense>} />
+          <Route path="study-plan" element={<Suspense fallback={<LoadingFallback />}><StudyPlan /></Suspense>} />
+          <Route path="ai-assistant" element={<Suspense fallback={<LoadingFallback />}><AIAssistant /></Suspense>} />
+          <Route path="analytics" element={<Suspense fallback={<LoadingFallback />}><Analytics /></Suspense>} />
+          <Route path="comments" element={<Suspense fallback={<LoadingFallback />}><Comments /></Suspense>} />
+          <Route path="knowledge-points" element={<Suspense fallback={<LoadingFallback />}><KnowledgePoints /></Suspense>} />
+          <Route path="social" element={<Suspense fallback={<LoadingFallback />}><Social /></Suspense>} />
+          <Route path="dev-logs" element={<Suspense fallback={<LoadingFallback />}><DevLogs /></Suspense>} />
+          <Route path="admin/users" element={<Suspense fallback={<LoadingFallback />}><AdminUsers /></Suspense>} />
+          <Route path="ranking" element={<Suspense fallback={<LoadingFallback />}><Ranking /></Suspense>} />
+          <Route path="report" element={<Suspense fallback={<LoadingFallback />}><Report /></Suspense>} />
+          <Route path="ai-config" element={<Suspense fallback={<LoadingFallback />}><AIConfig /></Suspense>} />
+          <Route path="profile" element={<Suspense fallback={<LoadingFallback />}><Profile /></Suspense>} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
