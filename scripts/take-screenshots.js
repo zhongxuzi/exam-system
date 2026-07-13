@@ -23,25 +23,29 @@ const ACCOUNTS = {
   admin:    { email: 'admin@example.com',    password: 'admin123'    }
 };
 
-// 页面列表（顺序会影响截图流程）
+// 页面列表（按账号分组，减少重复登录）
 const PAGES = [
+  // === 学生账号 ===
   { key: 'dashboard',        path: '/',                 title: '学习仪表盘',       account: 'student' },
-  { key: 'question-bank',    path: '/questions',        title: '题库管理',         account: 'teacher' },
   { key: 'exams',            path: '/exams',            title: '考试中心',         account: 'student' },
   { key: 'favorites',        path: '/favorites',        title: '我的收藏',         account: 'student' },
   { key: 'wrong-questions',  path: '/wrong-questions',  title: '错题本',           account: 'student' },
   { key: 'study-plan',       path: '/study-plan',       title: '学习计划',         account: 'student' },
   { key: 'ai-assistant',     path: '/ai-assistant',     title: 'AI 学习助手',      account: 'student' },
-  { key: 'ai-config',        path: '/ai-config',        title: 'AI 配置',          account: 'teacher' },
   { key: 'knowledge-points', path: '/knowledge-points', title: '知识点图谱',       account: 'student' },
   { key: 'analytics',        path: '/analytics',        title: '学习分析',         account: 'student' },
   { key: 'ranking',          path: '/ranking',          title: '成绩排名',         account: 'student' },
   { key: 'report',           path: '/report',           title: '学习报告',         account: 'student' },
   { key: 'social',           path: '/social',           title: '学习社区',         account: 'student' },
-  { key: 'comments',         path: '/comments',         title: '教师批注',         account: 'teacher' },
-  { key: 'dev-logs',         path: '/dev-logs',         title: '开发记录',         account: 'admin'   },
-  { key: 'admin-users',      path: '/admin/users',      title: '用户管理',         account: 'admin'   },
   { key: 'profile',          path: '/profile',          title: '个人中心',         account: 'student' },
+  // === 教师账号 ===
+  { key: 'question-bank',    path: '/questions',        title: '题库管理',         account: 'teacher' },
+  { key: 'ai-config',        path: '/ai-config',        title: 'AI 配置',          account: 'teacher' },
+  { key: 'comments',         path: '/comments',         title: '教师批注',         account: 'teacher' },
+  // === 管理员账号 ===
+  { key: 'admin-users',      path: '/admin/users',      title: '用户管理',         account: 'admin'   },
+  { key: 'dev-logs',         path: '/dev-logs',         title: '开发记录',         account: 'admin'   },
+  // === 无需登录 ===
   { key: 'login',            path: '/login',            title: '登录页面',         account: null      }
 ];
 
@@ -103,27 +107,35 @@ async function main() {
     console.log(`  → 截图: ${p.title} (${p.path})`);
 
     try {
-      // 如果需要登录且账号不同则重新登录
-      if (p.account && p.account !== currentAccount) {
-        // 清除会话，重新登录
+      // 登录页不需要账号
+      if (!p.account) {
         await context.clearCookies();
-        await page.goto(`${FRONTEND_URL}/login`, { waitUntil: 'networkidle' });
-        await login(page, ACCOUNTS[p.account]);
-        currentAccount = p.account;
-      } else if (!p.account) {
-        // 登录页不需要账号
-        await context.clearCookies();
+        await page.goto(`${FRONTEND_URL}${p.path}`, { waitUntil: 'networkidle', timeout: 30000 });
+        await page.waitForTimeout(2000);
+      } else {
+        // 需要登录且账号不同则重新登录（否则使用 SPA 内部导航）
+        if (p.account !== currentAccount) {
+          await context.clearCookies();
+          await page.goto(`${FRONTEND_URL}/login`, { waitUntil: 'networkidle' });
+          await login(page, ACCOUNTS[p.account]);
+          currentAccount = p.account;
+        }
+
+        // 使用 SPA 客户端路由（不 reload 页面，保持 token 内存状态）
+        await page.evaluate((path) => {
+          window.history.pushState({}, '', path);
+          window.dispatchEvent(new PopStateEvent('popstate'));
+        }, p.path);
+
+        // 等待新页面渲染 + 数据加载
+        await page.waitForTimeout(2500);
+        // 等待网络稳定
+        await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
       }
-
-      // 访问目标页面
-      await page.goto(`${FRONTEND_URL}${p.path}`, { waitUntil: 'networkidle', timeout: 30000 });
-
-      // 等待关键内容渲染（等待加载态消失）
-      await page.waitForTimeout(2000);
 
       // 隐藏可能的 toast 通知
       await page.evaluate(() => {
-        document.querySelectorAll('.toast, [role="status"]').forEach(el => el.style.display = 'none');
+        document.querySelectorAll('.toast, [role="status"], .Toastify__toast').forEach(el => el.style.display = 'none');
       }).catch(() => {});
 
       // 截图

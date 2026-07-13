@@ -39,31 +39,31 @@
   <tr>
     <td width="50%" align="center">
       <b>题库管理</b> · 5 种题型 + Excel/Word 导入导出<br/>
-      <img src="docs/screenshots/02-question-bank.png" alt="Question Bank" />
+      <img src="docs/screenshots/13-question-bank.png" alt="Question Bank" />
     </td>
     <td width="50%" align="center">
       <b>考试中心</b> · 限时考试 + 防作弊<br/>
-      <img src="docs/screenshots/03-exams.png" alt="Exams" />
+      <img src="docs/screenshots/02-exams.png" alt="Exams" />
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
       <b>我的收藏</b> · 分页 + WebSocket 实时同步<br/>
-      <img src="docs/screenshots/04-favorites.png" alt="Favorites" />
+      <img src="docs/screenshots/03-favorites.png" alt="Favorites" />
     </td>
     <td width="50%" align="center">
       <b>错题本</b> · 自动记录 + 错题重练<br/>
-      <img src="docs/screenshots/05-wrong-questions.png" alt="Wrong Questions" />
+      <img src="docs/screenshots/04-wrong-questions.png" alt="Wrong Questions" />
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
       <b>学习计划</b> · 日历 + 邮件提醒<br/>
-      <img src="docs/screenshots/06-study-plan.png" alt="Study Plan" />
+      <img src="docs/screenshots/05-study-plan.png" alt="Study Plan" />
     </td>
     <td width="50%" align="center">
       <b>知识点图谱</b> · 掌握度 + 智能推荐<br/>
-      <img src="docs/screenshots/09-knowledge-points.png" alt="Knowledge Points" />
+      <img src="docs/screenshots/07-knowledge-points.png" alt="Knowledge Points" />
     </td>
   </tr>
 </table>
@@ -74,11 +74,11 @@
   <tr>
     <td width="50%" align="center">
       <b>AI 学习助手</b> · 20 轮对话记忆 + 相关题目推荐<br/>
-      <img src="docs/screenshots/07-ai-assistant.png" alt="AI Assistant" />
+      <img src="docs/screenshots/06-ai-assistant.png" alt="AI Assistant" />
     </td>
     <td width="50%" align="center">
       <b>AI 配置中心</b> · 6 家服务商 + Fernet 加密<br/>
-      <img src="docs/screenshots/08-ai-config.png" alt="AI Config" />
+      <img src="docs/screenshots/14-ai-config.png" alt="AI Config" />
     </td>
   </tr>
 </table>
@@ -89,17 +89,17 @@
   <tr>
     <td width="50%" align="center">
       <b>学习分析</b> · Chart.js 图表 + Redis 缓存<br/>
-      <img src="docs/screenshots/10-analytics.png" alt="Analytics" />
+      <img src="docs/screenshots/08-analytics.png" alt="Analytics" />
     </td>
     <td width="50%" align="center">
       <b>成绩排名</b> · 班级/全站排行<br/>
-      <img src="docs/screenshots/11-ranking.png" alt="Ranking" />
+      <img src="docs/screenshots/09-ranking.png" alt="Ranking" />
     </td>
   </tr>
   <tr>
     <td colspan="2" align="center">
       <b>学习报告</b> · 综合学习画像<br/>
-      <img src="docs/screenshots/12-report.png" alt="Report" width="70%" />
+      <img src="docs/screenshots/10-report.png" alt="Report" width="70%" />
     </td>
   </tr>
 </table>
@@ -110,11 +110,11 @@
   <tr>
     <td width="50%" align="center">
       <b>学习社区</b> · WebSocket 实时推送<br/>
-      <img src="docs/screenshots/13-social.png" alt="Social" />
+      <img src="docs/screenshots/11-social.png" alt="Social" />
     </td>
     <td width="50%" align="center">
       <b>教师批注</b> · 批注与反馈<br/>
-      <img src="docs/screenshots/14-comments.png" alt="Comments" />
+      <img src="docs/screenshots/15-comments.png" alt="Comments" />
     </td>
   </tr>
 </table>
@@ -129,13 +129,13 @@
     </td>
     <td width="50%" align="center">
       <b>开发记录</b> · Git 提交同步 + 关键词搜索<br/>
-      <img src="docs/screenshots/15-dev-logs.png" alt="Dev Logs" />
+      <img src="docs/screenshots/17-dev-logs.png" alt="Dev Logs" />
     </td>
   </tr>
   <tr>
     <td colspan="2" align="center">
       <b>个人中心</b> · 头像/简介/密码修改<br/>
-      <img src="docs/screenshots/17-profile.png" alt="Profile" width="70%" />
+      <img src="docs/screenshots/12-profile.png" alt="Profile" width="70%" />
     </td>
   </tr>
 </table>
