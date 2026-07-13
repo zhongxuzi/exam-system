@@ -31,9 +31,11 @@ jobs:
           python -m pytest tests/ -v --tb=short
         env:
           # 测试默认使用 SQLite（test_auth.py 中已设置）
-          SECRET_KEY: ${{ secrets.SECRET_KEY || 'test-secret-key-change-in-production' }}
+          SECRET_KEY: ${{ secrets.SECRET_KEY || 'ci-test-secret-key-only-for-github-actions-abc123' }}
           DEBUG: 'true'
           REDIS_URL: ''
+          DATABASE_URL: 'sqlite:///./test.db'
+          DISABLE_RATE_LIMIT: 'true'
 
   # ===== 前端构建 =====
   frontend-build:

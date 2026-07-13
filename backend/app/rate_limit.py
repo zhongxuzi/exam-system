@@ -69,6 +69,11 @@ def init_rate_limiter(redis_client):
 
 async def rate_limit_middleware(request: Request, call_next):
     """限流中间件"""
+    # 测试环境跳过限流
+    import os as _os
+    if _os.environ.get("DISABLE_RATE_LIMIT", "").lower() in ("1", "true", "yes"):
+        return await call_next(request)
+
     client_ip = request.client.host if request.client else "unknown"
     path = request.url.path
 

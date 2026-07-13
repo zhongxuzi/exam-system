@@ -5,9 +5,10 @@ import os
 
 # 测试环境：使用 SQLite 内存数据库，避免依赖 MySQL
 os.environ.setdefault("DATABASE_URL", "sqlite:///./test.db")
-os.environ.setdefault("SECRET_KEY", "test-secret-key-for-testing-only")
+os.environ.setdefault("SECRET_KEY", "ci-test-secret-key-only-for-testing-abc123")
 os.environ.setdefault("DEBUG", "true")
 os.environ.setdefault("REDIS_URL", "")
+os.environ.setdefault("DISABLE_RATE_LIMIT", "true")
 
 # 必须在导入 app 前设置环境变量
 from app.main import app
