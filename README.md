@@ -2,13 +2,127 @@
 
 <div align="center">
 
+![Hero](https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Modern%20online%20exam%20system%20dashboard%20UI%20design%2C%20clean%20minimalist%20interface%2C%20purple%20and%20blue%20gradient%20theme%2C%20statistics%20charts%2C%20AI%20assistant%20chat%20window%2C%20question%20bank%20cards%2C%20professional%20education%20platform%2C%20high%20detail%2C%204k&image_size=landscape_16_9)
+
 **一个功能完整、生产级部署的智能在线考试题库系统**
 
 支持真实 AI 接入 · 多角色 RBAC 权限 · 5 种题型 · 考试/社区/AI 一站式
 
-[功能特性](#-功能特性) · [技术栈](#-技术栈) · [快速开始](#-快速开始) · [生产部署](#-生产部署) · [架构文档](docs/ARCHITECTURE.md) · [项目结构](#-项目结构)
+[功能特性](#-功能特性) · [技术栈](#-技术栈) · [快速开始](#-快速开始) · [生产部署](#-生产部署) · [架构文档](docs/ARCHITECTURE.md) · [项目结构](#-项目结构) · [界面预览](#-界面预览)
 
 </div>
+
+---
+
+## 📸 界面预览
+
+> 以下为系统主要功能模块的界面示意图。实际部署后可替换为真实截图。
+
+<table>
+  <tr>
+    <td width="50%">
+      <b>📊 学习仪表盘</b><br/>
+      <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Learning%20dashboard%20UI%20mockup%20with%20line%20charts%20and%20progress%20bars%2C%20student%20statistics%2C%20knowledge%20mastery%20heatmap%2C%20purple%20accent%20color%2C%20modern%20web%20app%20design%2C%20clean%20layout&image_size=landscape_4_3" alt="Dashboard" />
+    </td>
+    <td width="50%">
+      <b>🤖 AI 学习助手</b><br/>
+      <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20chat%20assistant%20interface%2C%20conversation%20bubbles%2C%20student%20asking%20math%20question%2C%20AI%20responding%20with%20detailed%20explanation%2C%20related%20questions%20sidebar%2C%20modern%20chatbot%20UI%20design&image_size=landscape_4_3" alt="AI Assistant" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <b>📝 智能考试界面</b><br/>
+      <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Online%20exam%20taking%20interface%2C%20timer%20on%20top%20right%2C%20multiple%20choice%20questions%2C%20question%20navigation%20panel%2C%20submit%20button%2C%20clean%20academic%20UI%20design%2C%20blue%20theme&image_size=landscape_4_3" alt="Exam" />
+    </td>
+    <td width="50%">
+      <b>📚 题库管理</b><br/>
+      <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Question%20bank%20management%20UI%2C%20list%20of%20questions%20with%20tags%20and%20difficulty%20badges%2C%20filter%20sidebar%2C%20import%20export%20buttons%2C%20teacher%20dashboard%2C%20professional%20design&image_size=landscape_4_3" alt="Question Bank" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <b>❌ 错题本 & AI 诊断</b><br/>
+      <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Wrong%20questions%20review%20interface%2C%20mistake%20analysis%20cards%20with%20AI%20diagnosis%20report%2C%20error%20type%20classification%20chart%2C%20study%20recommendation%20panel%2C%20red%20and%20orange%20accents&image_size=landscape_4_3" alt="Wrong Questions" />
+    </td>
+    <td width="50%">
+      <b>👥 学习社区</b><br/>
+      <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Student%20community%20forum%20UI%2C%20discussion%20posts%20cards%2C%20real-time%20notifications%20badge%2C%20user%20avatars%2C%20like%20and%20reply%20buttons%2C%20purple%20gradient%20header%2C%20modern%20social%20platform%20design&image_size=landscape_4_3" alt="Community" />
+    </td>
+  </tr>
+</table>
+
+### 🏗️ 系统架构
+
+```mermaid
+graph TB
+    subgraph 客户端
+        Web[Web 前端<br/>React 18 + Vite]
+        PWA[Service Worker<br/>离线缓存]
+    end
+
+    subgraph Nginx反向代理
+        NG[Nginx<br/>HTTPS + Gzip + CSP]
+    end
+
+    subgraph 应用层
+        API[FastAPI<br/>Gunicorn 4 workers]
+        WS[WebSocket<br/>实时同步]
+    end
+
+    subgraph 数据层
+        MySQL[(MySQL 8.0<br/>持久化)]
+        Redis[(Redis<br/>缓存 + 限流)]
+    end
+
+    subgraph AI服务
+        DeepSeek[DeepSeek]
+        OpenAI[OpenAI]
+        Kimi[Moonshot Kimi]
+        GLM[智谱 GLM]
+    end
+
+    Web --> NG
+    PWA -.离线降级.-> Web
+    NG --> API
+    NG -.WS 升级.-> WS
+    API --> MySQL
+    API --> Redis
+    API --> DeepSeek
+    API --> OpenAI
+    API --> Kimi
+    API --> GLM
+    WS --> Redis
+
+    style Web fill:#4f46e5,color:#fff
+    style API fill:#059669,color:#fff
+    style MySQL fill:#0891b2,color:#fff
+    style Redis fill:#dc2626,color:#fff
+```
+
+### 🔐 模块依赖 DAG（无循环导入）
+
+```mermaid
+graph BT
+    L0[L0 叶子层<br/>config · schemas · websocket_manager<br/>rate_limit · email_utils · pdf_export]
+    L1[L1 基础设施<br/>database · cache · crypto]
+    L2[L2 数据模型<br/>models · migrations]
+    L3[L3 领域服务<br/>auth · ai_service · seed]
+    L4[L4 业务 API<br/>15 个 api/*.py 模块]
+    L5[L5 入口<br/>main.py]
+
+    L1 --> L0
+    L2 --> L1
+    L3 --> L2
+    L4 --> L3
+    L5 --> L4
+
+    style L0 fill:#e0e7ff
+    style L1 fill:#c7d2fe
+    style L2 fill:#a5b4fc
+    style L3 fill:#818cf8
+    style L4 fill:#6366f1,color:#fff
+    style L5 fill:#4f46e5,color:#fff
+```
 
 ---
 
