@@ -149,14 +149,31 @@ async def set_reminder(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """设置学习计划提醒"""
+    """设置学习计划提醒（含邮件通知）"""
     plan = db.query(StudyPlan).filter(
         StudyPlan.plan_id == plan_id,
         StudyPlan.user_id == current_user.user_id
     ).first()
     if not plan:
         raise HTTPException(status_code=404, detail="计划不存在")
+
+    was_disabled = not plan.reminder_enabled
     plan.reminder_time = body.reminder_time
     plan.reminder_enabled = body.enabled
     db.commit()
+
+    # 启用提醒时发送通知邮件
+    if body.enabled and (was_disabled or body.reminder_time):
+        try:
+            from ..email_utils import send_plan_reminder_email
+            tasks_text = [t.get("title", t.get("content", "")) for t in (plan.tasks or []) if isinstance(t, dict)]
+            await send_plan_reminder_email(
+                to=current_user.email,
+                name=current_user.name or current_user.email,
+                plan_title=plan.title,
+                tasks=tasks_text
+            )
+        except Exception:
+            pass  # 邮件发送失败不影响主要流程
+
     return {"message": "提醒已设置", "reminder_time": plan.reminder_time}

@@ -139,6 +139,38 @@ async def create_share(
     return share
 
 
+@router.get("/share/{share_id}/qr")
+async def get_share_qrcode(
+    share_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """生成分享链接的二维码"""
+    share = db.query(Share).filter(Share.share_id == share_id).first()
+    if not share:
+        raise HTTPException(status_code=404, detail="分享不存在")
+
+    import qrcode
+    from io import BytesIO
+    from fastapi.responses import Response
+
+    share_url = f"{settings.FRONTEND_URL}{share.share_link}"
+    qr = qrcode.QRCode(box_size=10, border=2)
+    qr.add_data(share_url)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="#667eea", back_color="white")
+
+    buf = BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+
+    return Response(
+        content=buf.getvalue(),
+        media_type="image/png",
+        headers={"Content-Disposition": f"inline; filename=qr_{share_id}.png"}
+    )
+
+
 @router.get("/share/{share_id}")
 async def get_share(
     share_id: str,

@@ -1,11 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
+import json
 
 from ..database import get_db
 from ..models import Favorite, Question, User
 from ..schemas import FavoriteCreate, FavoriteResponse, QuestionResponse
 from ..auth import get_current_user
+from ..main import manager  # WebSocket ConnectionManager
 
 router = APIRouter(prefix="/favorites", tags=["收藏"])
 
@@ -19,21 +21,26 @@ def _to_response(fav: Favorite, question: Question = None):
     }
 
 
-@router.get("/", response_model=List[FavoriteResponse])
+@router.get("/")
 async def get_favorites(
+    skip: int = 0,
+    limit: int = 20,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    favorites = db.query(Favorite).filter(
+    query = db.query(Favorite).filter(
         Favorite.user_id == current_user.user_id
-    ).order_by(Favorite.created_at.desc()).all()
+    )
+    total = query.count()
+    favorites = query.order_by(Favorite.created_at.desc()).offset(skip).limit(limit).all()
 
     if not favorites:
-        return []
+        return {"items": [], "total": total}
 
     qids = [f.question_id for f in favorites]
     questions = {q.question_id: q for q in db.query(Question).filter(Question.question_id.in_(qids)).all()}
-    return [_to_response(f, questions.get(f.question_id)) for f in favorites]
+    items = [_to_response(f, questions.get(f.question_id)) for f in favorites]
+    return {"items": items, "total": total}
 
 
 @router.post("/", response_model=FavoriteResponse)
@@ -60,6 +67,11 @@ async def add_favorite(
     db.add(favorite)
     db.commit()
     db.refresh(favorite)
+
+    await manager.send_to_user(current_user.user_id, {
+        "type": "favorite_added",
+        "data": _to_response(favorite, question)
+    })
     return _to_response(favorite, question)
 
 
@@ -78,6 +90,11 @@ async def remove_favorite(
 
     db.delete(favorite)
     db.commit()
+
+    await manager.send_to_user(current_user.user_id, {
+        "type": "favorite_removed",
+        "data": {"favorite_id": favorite_id, "question_id": favorite.question_id}
+    })
     return {"message": "取消收藏成功"}
 
 
@@ -97,4 +114,9 @@ async def remove_favorite_by_question(
 
     db.delete(favorite)
     db.commit()
+
+    await manager.send_to_user(current_user.user_id, {
+        "type": "favorite_removed",
+        "data": {"favorite_id": favorite.favorite_id, "question_id": favorite.question_id}
+    })
     return {"message": "取消收藏成功"}

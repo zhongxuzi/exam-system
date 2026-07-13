@@ -12,6 +12,7 @@ export default function AIAssistant() {
   const [sending, setSending] = useState(false)
   const [loadingConvs, setLoadingConvs] = useState(false)
   const [mode, setMode] = useState('chat') // chat | generate | diagnose
+  const [relatedQuestions, setRelatedQuestions] = useState([])
 
   const scrollRef = useRef(null)
 
@@ -52,6 +53,7 @@ export default function AIAssistant() {
     setCurrentId(null)
     setMessages([])
     setInput('')
+    setRelatedQuestions([])
   }
 
   const send = async (e) => {
@@ -71,6 +73,7 @@ export default function AIAssistant() {
         })
         const data = res.data
         reply = data.reply
+        setRelatedQuestions(data.related_questions || [])
         if (!currentId && data.conversation_id) {
           setCurrentId(data.conversation_id)
           loadConversations()
@@ -187,6 +190,39 @@ export default function AIAssistant() {
             </div>
           )}
         </div>
+
+        {relatedQuestions.length > 0 && (
+          <div className="px-6 py-4 border-t border-gray-100">
+            <div className="flex items-center gap-2 mb-3">
+              <svg className="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span className="text-sm font-medium text-gray-600">相关题目推荐</span>
+            </div>
+            <div className="grid gap-2">
+              {relatedQuestions.map((q) => (
+                <div
+                  key={q.question_id}
+                  className="flex items-center justify-between p-3 bg-gradient-to-r from-indigo-50 to-purple-50 rounded-lg hover:from-indigo-100 hover:to-purple-100 transition-all cursor-pointer"
+                  onClick={() => window.open(`/questions?q=${q.question_id}`, '_blank')}
+                >
+                  <div className="flex-1 min-w-0 mr-4">
+                    <p className="text-sm text-gray-700 truncate">{q.content}</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="text-xs px-1.5 py-0.5 bg-indigo-100 text-indigo-600 rounded">{q.type === 'single_choice' ? '单选' : q.type === 'multiple_choice' ? '多选' : q.type === 'fill_blank' ? '填空' : q.type === 'text' ? '问答' : '编程'}</span>
+                      <span className={`text-xs px-1.5 py-0.5 rounded ${q.difficulty === 'easy' ? 'bg-green-100 text-green-600' : q.difficulty === 'medium' ? 'bg-yellow-100 text-yellow-600' : 'bg-red-100 text-red-600'}`}>
+                        {q.difficulty === 'easy' ? '简单' : q.difficulty === 'medium' ? '中等' : '困难'}
+                      </span>
+                    </div>
+                  </div>
+                  <svg className="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <form onSubmit={send} className="border-t border-gray-100 p-3">
           <div className="flex gap-2 mb-3">

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import cast, String as SqlString, or_
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 
 from ..database import get_db
@@ -223,12 +223,53 @@ async def ai_chat(
     db.commit()
     db.refresh(conversation)
 
+    # 搜索相关题目推荐
+    import re
+
+    related_questions = []
+    search_text = request.message.lower()
+    # 提取关键词（移除常见疑问词）
+    stop_words = ['如何', '怎么', '什么', '为什么', '怎样', '怎么用', '哪个', '哪些', '哪里', '多少', '的', '了', '是', '在', '有', '和', '就', '不', '都', '而', '及', '与', '着', '或', '一个']
+    keywords = [w for w in re.split(r'[，。？、；：""''（）【】\s]+', search_text) if w and w not in stop_words and len(w) > 1]
+
+    if keywords:
+        filters = []
+        for kw in keywords[:5]:
+            filters.append(Question.knowledge_points.cast(SqlString).like(f'%{kw}%'))
+            filters.append(Question.content.like(f'%{kw}%'))
+            filters.append(Question.tags.cast(SqlString).like(f'%{kw}%'))
+        
+        related = db.query(Question).filter(or_(*filters)).limit(5).all()
+        related_questions = [
+            {
+                "question_id": q.question_id,
+                "content": q.content[:120] + ('...' if len(q.content) > 120 else ''),
+                "type": q.type,
+                "difficulty": q.difficulty
+            }
+            for q in related
+        ]
+
+    # 如果没有找到相关题目，返回热门或随机题目
+    if not related_questions:
+        random_questions = db.query(Question).order_by(Question.created_at.desc()).limit(3).all()
+        related_questions = [
+            {
+                "question_id": q.question_id,
+                "content": q.content[:120] + ('...' if len(q.content) > 120 else ''),
+                "type": q.type,
+                "difficulty": q.difficulty
+            }
+            for q in random_questions
+        ]
+
     return {
         "conversation_id": conversation.conversation_id,
         "reply": reply,
         "model": model_used,
         "is_real_ai": bool(client),
         "created_at": datetime.utcnow().isoformat(),
+        "related_questions": related_questions,
     }
 
 
@@ -473,6 +514,56 @@ async def generate_exam(
                     for q in all_selected
                 ],
             }
+
+            # 重复检测：检查与用户近期试卷的题目重复率
+            if exam_data and exam_data.get("question_ids"):
+                from ..models import Exam, ExamQuestion
+                recent_exams = db.query(Exam).filter(
+                    Exam.created_by == current_user.user_id,
+                    Exam.created_at >= datetime.utcnow() - timedelta(days=30)
+                ).all()
+                recent_question_ids = set()
+                for e in recent_exams:
+                    eqs = db.query(ExamQuestion).filter(ExamQuestion.exam_id == e.exam_id).all()
+                    for eq in eqs:
+                        recent_question_ids.add(eq.question_id)
+                
+                if recent_question_ids:
+                    current_ids = set(exam_data["question_ids"])
+                    duplicate_ids = current_ids & recent_question_ids
+                    duplicate_rate = len(duplicate_ids) / len(current_ids) if current_ids else 0
+                    
+                    # 如果重复率超过 30%，尝试替换重复题目
+                    if duplicate_rate > 0.3:
+                        from ..models import Question
+                        # 获取不重复的题目替换
+                        all_questions = db.query(Question).filter(
+                            ~Question.question_id.in_(recent_question_ids - current_ids)
+                        ).all()
+                        available_replacements = [q for q in all_questions if q.question_id not in recent_question_ids]
+                        
+                        for dup_id in list(duplicate_ids)[:int(len(duplicate_ids) * 0.5)]:
+                            if available_replacements:
+                                replacement = available_replacements.pop(0)
+                                idx = exam_data["question_ids"].index(dup_id)
+                                old_score = exam_data["question_scores"].get(str(dup_id), 5)
+                                exam_data["question_ids"][idx] = replacement.question_id
+                                exam_data["question_scores"][str(replacement.question_id)] = old_score
+                                del exam_data["question_scores"][str(dup_id)]
+                                # 更新 questions 列表
+                                for i, q in enumerate(exam_data["questions"]):
+                                    if q["question_id"] == dup_id:
+                                        exam_data["questions"][i] = {
+                                            "question_id": replacement.question_id,
+                                            "content": replacement.content,
+                                            "type": replacement.type,
+                                            "difficulty": replacement.difficulty,
+                                            "score": old_score,
+                                        }
+                                        break
+                        
+                        # 更新 description 提示
+                        exam_data["description"] += f"（已替换 {len(duplicate_ids)} 道与近期试卷重复的题目）"
         except Exception as e:
             # AI 调用失败，降级到常规选题
             pass
