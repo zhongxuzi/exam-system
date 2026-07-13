@@ -298,7 +298,7 @@ async def submit_exam(
     # 错题 WebSocket 广播
     if wrong_count > 0:
         try:
-            from ..main import manager
+            from ..websocket_manager import manager
             wrong_qs = db.query(WrongQuestion).filter(
                 WrongQuestion.exam_id == exam_id,
                 WrongQuestion.user_id == current_user.user_id

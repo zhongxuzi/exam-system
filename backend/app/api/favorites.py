@@ -7,7 +7,7 @@ from ..database import get_db
 from ..models import Favorite, Question, User
 from ..schemas import FavoriteCreate, FavoriteResponse, QuestionResponse
 from ..auth import get_current_user
-from ..main import manager  # WebSocket ConnectionManager
+from ..websocket_manager import manager  # WebSocket ConnectionManager
 
 router = APIRouter(prefix="/favorites", tags=["收藏"])
 

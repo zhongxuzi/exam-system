@@ -70,7 +70,7 @@ async def create_discussion(
     db.commit()
     db.refresh(d)
     try:
-        from ..main import manager
+        from ..websocket_manager import manager
         await manager.send_to_user(current_user.user_id, {
             "type": "post_created",
             "data": {"post_id": d.discussion_id, "title": d.title[:50]}
@@ -229,7 +229,7 @@ async def add_reply(
     discussion.replies = replies
     db.commit()
     try:
-        from ..main import manager
+        from ..websocket_manager import manager
         # 通知帖子作者
         post_author_id = discussion.user_id
         if post_author_id and post_author_id != current_user.user_id:

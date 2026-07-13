@@ -162,32 +162,7 @@ async def health_check():
 
 from fastapi import WebSocket, WebSocketDisconnect
 import json
-
-class ConnectionManager:
-    def __init__(self):
-        self.active_connections: dict[str, list[WebSocket]] = {}
-
-    async def connect(self, websocket: WebSocket, user_id: str):
-        await websocket.accept()
-        if user_id not in self.active_connections:
-            self.active_connections[user_id] = []
-        self.active_connections[user_id].append(websocket)
-
-    def disconnect(self, websocket: WebSocket, user_id: str):
-        if user_id in self.active_connections:
-            self.active_connections[user_id] = [
-                ws for ws in self.active_connections[user_id] if ws != websocket
-            ]
-
-    async def send_to_user(self, user_id: str, message: dict):
-        if user_id in self.active_connections:
-            for ws in self.active_connections[user_id]:
-                try:
-                    await ws.send_json(message)
-                except:
-                    pass
-
-manager = ConnectionManager()
+from .websocket_manager import manager, ConnectionManager
 
 @app.websocket("/ws/{user_id}")
 async def websocket_endpoint(websocket: WebSocket, user_id: str):
