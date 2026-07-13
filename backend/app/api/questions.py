@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, cast, String as SqlString, func
 from typing import List, Optional
@@ -231,6 +231,281 @@ async def import_questions(
         imported += 1
     db.commit()
     return {"message": f"成功导入 {imported} 道题目"}
+
+
+@router.post("/import/excel")
+async def import_questions_excel(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """从 Excel 导入题目
+    
+    Excel 列格式：题型 | 内容 | 选项(分号分隔) | 答案 | 解析 | 知识点(逗号分隔) | 标签 | 难度 | 科目
+    """
+    if current_user.role not in ['teacher', 'admin']:
+        raise HTTPException(status_code=403, detail="权限不足")
+    if not file:
+        raise HTTPException(status_code=400, detail="请上传文件")
+
+    try:
+        from openpyxl import load_workbook
+        from io import BytesIO
+        content = await file.read()
+        wb = load_workbook(filename=BytesIO(content), read_only=True)
+        ws = wb.active
+        
+        imported = 0
+        errors = []
+        rows = list(ws.iter_rows(values_only=True))
+        # 跳过表头
+        for idx, row in enumerate(rows[1:], start=2):
+            try:
+                if not row or not row[0]:
+                    continue
+                q_type = str(row[0] or "single_choice").strip()
+                content_text = str(row[1] or "").strip()
+                if not content_text:
+                    continue
+                options_str = str(row[2] or "").strip()
+                options = [o.strip() for o in options_str.split(";") if o.strip()] if options_str else []
+                answer = str(row[3] or "").strip()
+                analysis = str(row[4] or "").strip() if len(row) > 4 else ""
+                kps_str = str(row[5] or "").strip() if len(row) > 5 else ""
+                kps = [k.strip() for k in kps_str.split(",") if k.strip()]
+                tags_str = str(row[6] or "").strip() if len(row) > 6 else ""
+                tags = [t.strip() for t in tags_str.split(",") if t.strip()]
+                difficulty = str(row[7] or "medium").strip() if len(row) > 7 else "medium"
+                subject = str(row[8] or "").strip() if len(row) > 8 else ""
+                
+                q = Question(
+                    question_id=str(uuid4()),
+                    type=q_type,
+                    content=content_text,
+                    options=options,
+                    answer=answer,
+                    analysis=analysis,
+                    knowledge_points=kps,
+                    tags=tags,
+                    difficulty=difficulty,
+                    subject=subject,
+                    created_by=current_user.user_id
+                )
+                db.add(q)
+                imported += 1
+            except Exception as e:
+                errors.append(f"第 {idx} 行: {str(e)}")
+        db.commit()
+        return {
+            "message": f"成功导入 {imported} 道题目",
+            "imported": imported,
+            "errors": errors[:10]
+        }
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Excel 解析失败：{str(e)}")
+
+
+@router.get("/export/excel")
+async def export_questions_excel(
+    subject: Optional[str] = None,
+    difficulty: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """导出题库为 Excel"""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment
+    from io import BytesIO
+    from fastapi.responses import Response
+    from urllib.parse import quote
+    
+    query = db.query(Question)
+    if subject:
+        query = query.filter(Question.subject == subject)
+    if difficulty:
+        query = query.filter(Question.difficulty == difficulty)
+    questions = query.order_by(Question.created_at.desc()).all()
+    
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "题库"
+    
+    # 表头
+    headers = ["题型", "内容", "选项(分号分隔)", "答案", "解析", "知识点(逗号分隔)", "标签", "难度", "科目"]
+    ws.append(headers)
+    header_font = Font(bold=True, color="FFFFFF")
+    header_fill = PatternFill(start_color="4F46E5", end_color="4F46E5", fill_type="solid")
+    for cell in ws[1]:
+        cell.font = header_font
+        cell.fill = header_fill
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+    
+    # 数据
+    for q in questions:
+        options_str = ";".join(q.options or [])
+        kps_str = ",".join(q.knowledge_points or [])
+        tags_str = ",".join(q.tags or [])
+        ws.append([
+            q.type,
+            q.content or "",
+            options_str,
+            q.answer or "",
+            q.analysis or "",
+            kps_str,
+            tags_str,
+            q.difficulty or "medium",
+            q.subject or ""
+        ])
+    
+    # 列宽
+    ws.column_dimensions['A'].width = 15
+    ws.column_dimensions['B'].width = 50
+    ws.column_dimensions['C'].width = 40
+    ws.column_dimensions['D'].width = 20
+    ws.column_dimensions['E'].width = 40
+    
+    buf = BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    filename = quote("题库导出.xlsx")
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{filename}"}
+    )
+
+
+@router.get("/export/word")
+async def export_questions_word(
+    subject: Optional[str] = None,
+    include_answers: bool = True,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """导出题库为 Word 文档"""
+    from docx import Document
+    from docx.shared import Pt, RGBColor
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from io import BytesIO
+    from fastapi.responses import Response
+    from urllib.parse import quote
+    
+    query = db.query(Question)
+    if subject:
+        query = query.filter(Question.subject == subject)
+    questions = query.order_by(Question.created_at.desc()).all()
+    
+    doc = Document()
+    title = doc.add_heading('题库汇总', level=0)
+    title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    
+    doc.add_paragraph(f'共 {len(questions)} 道题目 - {subject or "全部科目"}')
+    doc.add_paragraph()
+    
+    type_names = {
+        'single_choice': '单选题',
+        'multiple_choice': '多选题',
+        'fill_blank': '填空题',
+        'text': '问答题',
+        'code': '编程题'
+    }
+    
+    for idx, q in enumerate(questions, 1):
+        # 题号+题型
+        p = doc.add_paragraph()
+        run = p.add_run(f"{idx}. [{type_names.get(q.type, q.type)}] ")
+        run.bold = True
+        p.add_run(q.content or "")
+        
+        # 选项
+        if q.options:
+            for i, opt in enumerate(q.options):
+                letter = chr(65 + i)  # A, B, C, D
+                doc.add_paragraph(f"    {letter}. {opt}", style='List Bullet' if False else None)
+        
+        # 答案+解析
+        if include_answers:
+            ans_p = doc.add_paragraph()
+            ans_run = ans_p.add_run("【答案】")
+            ans_run.bold = True
+            ans_run.font.color.rgb = RGBColor(0x10, 0xB9, 0x81)  # 绿色
+            ans_p.add_run(f" {q.answer or ''}")
+            
+            if q.analysis:
+                exp_p = doc.add_paragraph()
+                exp_run = exp_p.add_run("【解析】")
+                exp_run.bold = True
+                exp_run.font.color.rgb = RGBColor(0x66, 0x7E, 0xEA)  # 蓝紫色
+                exp_p.add_run(f" {q.analysis}")
+        
+        doc.add_paragraph()  # 空行
+    
+    buf = BytesIO()
+    doc.save(buf)
+    buf.seek(0)
+    filename = quote("题库导出.docx")
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{filename}"}
+    )
+
+
+@router.get("/import/template")
+async def download_import_template(
+    current_user: User = Depends(get_current_user)
+):
+    """下载导入模板 Excel"""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+    from io import BytesIO
+    from fastapi.responses import Response
+    from urllib.parse import quote
+    
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "题目导入模板"
+    
+    headers = ["题型", "内容", "选项(分号分隔)", "答案", "解析", "知识点(逗号分隔)", "标签", "难度", "科目"]
+    ws.append(headers)
+    header_font = Font(bold=True, color="FFFFFF")
+    header_fill = PatternFill(start_color="4F46E5", end_color="4F46E5", fill_type="solid")
+    for cell in ws[1]:
+        cell.font = header_font
+        cell.fill = header_fill
+    
+    # 示例数据
+    examples = [
+        ["single_choice", "1+1等于几？", "0;1;2;3", "2", "基础加法运算", "数学基础,加法", "数学", "easy", "数学"],
+        ["multiple_choice", "以下哪些是水果？", "苹果;白菜;香蕉;胡萝卜", "苹果,香蕉", "苹果和香蕉都是水果", "生活常识", "常识", "easy", "生活"],
+        ["fill_blank", "中国的首都是_____", "", "北京", "中国的首都是北京市", "地理,常识", "地理", "easy", "地理"],
+        ["text", "请简述面向对象编程的特点。", "", "封装、继承、多态", "OOP三大特性", "编程,OOP", "编程", "medium", "计算机"],
+    ]
+    for row in examples:
+        ws.append(row)
+    
+    # 说明
+    ws.append([])
+    ws.append(["说明:"])
+    ws.append(["- 题型: single_choice / multiple_choice / fill_blank / text / code"])
+    ws.append(["- 难度: easy / medium / hard"])
+    ws.append(["- 选项用分号(;)分隔"])
+    ws.append(["- 多选题答案用逗号分隔"])
+    ws.append(["- 填空题多个空用|分隔"])
+    
+    ws.column_dimensions['A'].width = 18
+    ws.column_dimensions['B'].width = 40
+    ws.column_dimensions['C'].width = 35
+    
+    buf = BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    filename = quote("题目导入模板.xlsx")
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{filename}"}
+    )
 
 
 @router.post("/random")

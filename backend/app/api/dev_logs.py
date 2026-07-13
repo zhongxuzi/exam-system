@@ -26,6 +26,7 @@ def _to_response(log: DevLog, users: dict):
 @router.get("/", response_model=List[DevLogResponse])
 async def get_dev_logs(
     module: Optional[str] = None,
+    keyword: Optional[str] = None,
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
@@ -35,6 +36,13 @@ async def get_dev_logs(
     query = db.query(DevLog)
     if module:
         query = query.filter(DevLog.module == module)
+    if keyword:
+        from sqlalchemy import or_, cast, String as SqlString
+        query = query.filter(or_(
+            DevLog.description.like(f"%{keyword}%"),
+            DevLog.commit_id.like(f"%{keyword}%"),
+            cast(DevLog.files, SqlString).like(f"%{keyword}%"),
+        ))
     logs = query.order_by(DevLog.created_at.desc()).offset(skip).limit(limit).all()
 
     uids = list({log.user_id for log in logs if log.user_id})

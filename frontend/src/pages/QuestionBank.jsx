@@ -186,17 +186,95 @@ export default function QuestionBank() {
     } catch (e) {}
   }
 
+  const handleDownloadTemplate = async () => {
+    try {
+      const res = await api.get('/questions/import/template', { responseType: 'blob' })
+      const url = URL.createObjectURL(res.data)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = '题目导入模板.xlsx'
+      a.click()
+      URL.revokeObjectURL(url)
+      toast.success('模板下载成功')
+    } catch (e) {
+      toast.error('下载失败')
+    }
+  }
+
+  const handleImportExcel = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const formData = new FormData()
+    formData.append('file', file)
+    const tid = toast.loading('正在导入...')
+    try {
+      const res = await api.post('/questions/import/excel', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      })
+      toast.dismiss(tid)
+      toast.success(res.data?.message || '导入成功')
+      if (res.data?.errors?.length) {
+        toast.error(`部分行失败: ${res.data.errors.slice(0, 3).join('; ')}`, { duration: 5000 })
+      }
+      loadQuestions()
+    } catch (err) {
+      toast.dismiss(tid)
+      toast.error(err.response?.data?.detail || '导入失败')
+    }
+    e.target.value = ''
+  }
+
+  const handleExport = async (format) => {
+    try {
+      const res = await api.get(`/questions/export/${format}`, { responseType: 'blob' })
+      const url = URL.createObjectURL(res.data)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = format === 'excel' ? '题库导出.xlsx' : '题库导出.docx'
+      a.click()
+      URL.revokeObjectURL(url)
+      toast.success('导出成功')
+    } catch (e) {
+      toast.error('导出失败')
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-gray-900">题库</h1>
         {isTeacher && (
-          <button
-            onClick={openCreate}
-            className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
-          >
-            <FiPlus className="w-4 h-4" /> 添加题目
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={handleDownloadTemplate}
+              className="flex items-center gap-2 px-3 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors text-sm"
+              title="下载导入模板"
+            >
+              📥 模板
+            </button>
+            <label className="flex items-center gap-2 px-3 py-2 bg-white border border-indigo-300 text-indigo-600 rounded-lg hover:bg-indigo-50 transition-colors text-sm cursor-pointer">
+              📤 导入 Excel
+              <input type="file" accept=".xlsx,.xls" onChange={handleImportExcel} className="hidden" />
+            </label>
+            <button
+              onClick={() => handleExport('excel')}
+              className="flex items-center gap-2 px-3 py-2 bg-white border border-green-300 text-green-600 rounded-lg hover:bg-green-50 transition-colors text-sm"
+            >
+              📊 导出 Excel
+            </button>
+            <button
+              onClick={() => handleExport('word')}
+              className="flex items-center gap-2 px-3 py-2 bg-white border border-blue-300 text-blue-600 rounded-lg hover:bg-blue-50 transition-colors text-sm"
+            >
+              📄 导出 Word
+            </button>
+            <button
+              onClick={openCreate}
+              className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+            >
+              <FiPlus className="w-4 h-4" /> 添加题目
+            </button>
+          </div>
         )}
       </div>
 

@@ -9,6 +9,7 @@ import api from '../services/api'
 import { useAuthStore } from '../stores/authStore'
 import LoadingSpinner from '../components/LoadingSpinner'
 import EmptyState from '../components/EmptyState'
+import { ws } from '../services/websocket'
 
 const formatDate = (s) => {
   if (!s) return ''
@@ -63,6 +64,32 @@ export default function Social() {
   const [replyLoading, setReplyLoading] = useState(false)
 
   useEffect(() => { loadDiscussions() }, [tagFilter, keyword])
+
+  // WebSocket 实时监听新回复和新帖子
+  useEffect(() => {
+    const refreshReplies = async (postId) => {
+      try {
+        const res = await api.get(`/social/discussions/${postId}/replies`)
+        setRepliesMap(prev => ({ ...prev, [postId]: Array.isArray(res.data) ? res.data : [] }))
+      } catch { }
+    }
+    const unsubNewReply = ws.on('new_reply', (msg) => {
+      toast.success(`${msg.data?.author_name || '有人'} 回复了你的帖子`, { icon: '💬' })
+      if (expandedId === msg.data?.post_id) refreshReplies(msg.data.post_id)
+    })
+    const unsubReplyCreated = ws.on('reply_created', (msg) => {
+      if (expandedId === msg.data?.post_id) refreshReplies(msg.data.post_id)
+    })
+    const unsubPostCreated = ws.on('post_created', () => {
+      loadDiscussions()
+    })
+    return () => {
+      unsubNewReply()
+      unsubReplyCreated()
+      unsubPostCreated()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expandedId])
 
   const loadDiscussions = async () => {
     setLoading(true)

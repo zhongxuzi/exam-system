@@ -5,6 +5,7 @@ import api from '../services/api'
 import toast from 'react-hot-toast'
 import LoadingSpinner from '../components/LoadingSpinner'
 import EmptyState from '../components/EmptyState'
+import { ws } from '../services/websocket'
 
 const typeLabel = {
   single_choice: '单选题',
@@ -41,6 +42,15 @@ export default function WrongQuestions() {
 
   useEffect(() => {
     load()
+  }, [])
+
+  // WebSocket 实时监听错题变更
+  useEffect(() => {
+    const unsub = ws.on('wrong_questions_updated', (msg) => {
+      toast.success(`检测到错题更新（新增 ${msg.data?.count || 0} 道），正在刷新...`)
+      load()
+    })
+    return () => unsub()
   }, [])
 
   const load = async () => {
