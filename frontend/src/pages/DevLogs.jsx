@@ -49,6 +49,20 @@ export default function DevLogs() {
   })
   const [submitting, setSubmitting] = useState(false)
   const [keyword, setKeyword] = useState('')
+  const [syncing, setSyncing] = useState(false)
+
+  const handleSyncGit = async () => {
+    setSyncing(true)
+    try {
+      const res = await api.post('/dev-logs/sync-git?limit=30')
+      toast.success(res.data?.message || 'Git 提交同步成功')
+      loadLogs()
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Git 同步失败')
+    } finally {
+      setSyncing(false)
+    }
+  }
 
   useEffect(() => {
     const timer = setTimeout(() => loadLogs(), 300)
@@ -123,13 +137,25 @@ export default function DevLogs() {
             <span>共 {logs.length} 条记录</span>
           </div>
           {canEdit && (
-            <button
-              onClick={() => setShowForm(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
-            >
-              <FiPlus className="w-4 h-4" />
-              新增记录
-            </button>
+            <>
+              <button
+                onClick={handleSyncGit}
+                disabled={syncing}
+                className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-500 to-indigo-600 text-white rounded-lg hover:from-purple-600 hover:to-indigo-700 transition-colors disabled:opacity-60"
+              >
+                <svg className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                {syncing ? '同步中...' : '同步 Git 提交'}
+              </button>
+              <button
+                onClick={() => setShowForm(true)}
+                className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+              >
+                <FiPlus className="w-4 h-4" />
+                新增记录
+              </button>
+            </>
           )}
         </div>
       </div>

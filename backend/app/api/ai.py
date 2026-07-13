@@ -345,12 +345,14 @@ async def analyze_wrong_questions(
     client = get_user_ai_client(db, user_id)
     ai_diagnosis = ""
     suggestions = []
+    error_types = {"knowledge_gap": 0, "careless": 0, "misunderstanding": 0, "insufficient_practice": 0}
+    error_type_details = []
 
     if client:
         try:
             wrong_summary = "\n".join([
-                f"- {q.content[:80]}... （错误：{w.user_answer or '未答'}，正确：{q.answer}）"
-                for q, w in list(zip(questions, wrong_questions))[:10]
+                f"[{i+1}] {q.content[:80]}... 学生答: {w.user_answer or '未答'}，正确: {q.answer}"
+                for i, (q, w) in enumerate(list(zip(questions, wrong_questions))[:10])
             ])
             prompt = f"""你是学习诊断专家。以下是学生的错题数据：
 
@@ -361,35 +363,86 @@ async def analyze_wrong_questions(
 部分错题示例：
 {wrong_summary}
 
-请生成一份个性化诊断报告，包括：
-1. 学习问题分析（80字左右）
-2. 3-5条具体改进建议
+请以严格的 JSON 格式返回诊断结果：
+{{
+  "diagnosis": "整体学习问题分析（80字左右）",
+  "error_type_analysis": {{
+    "knowledge_gap": 数量(知识缺失-完全不会),
+    "careless": 数量(粗心-会但答错),
+    "misunderstanding": 数量(理解错误-概念混淆),
+    "insufficient_practice": 数量(练习不足-会但不熟练)
+  }},
+  "error_type_details": [
+    {{"question_index": 1, "type": "knowledge_gap", "reason": "简短原因说明"}},
+    ...
+  ],
+  "suggestions": ["建议1", "建议2", "建议3", "建议4"],
+  "priority_topics": ["优先学习的知识点1", "知识点2"]
+}}
 
-使用 Markdown 格式，语言鼓励友善。"""
+只返回 JSON，不要任何其他文字。"""
 
             result = await client.chat(
-                messages=[{"role": "user", "content": prompt}],
-                temperature=0.7,
-                max_tokens=800
+                messages=[
+                    {"role": "system", "content": "你是学习诊断专家，严格按JSON格式返回。"},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.5,
+                max_tokens=1200,
+                response_format='json'
             )
-            ai_diagnosis = result['content']
+            try:
+                ai_result = json.loads(result['content'])
+                ai_diagnosis = ai_result.get("diagnosis", "")
+                ai_error_types = ai_result.get("error_type_analysis", {})
+                for key in error_types:
+                    error_types[key] = ai_error_types.get(key, 0)
+                error_type_details = ai_result.get("error_type_details", [])
+                suggestions = ai_result.get("suggestions", [])
+                priority_topics = ai_result.get("priority_topics", [])
+            except json.JSONDecodeError:
+                # 兜底：把原文赋给 diagnosis
+                ai_diagnosis = result['content']
+                priority_topics = [k for k, _ in weak_points[:3]]
         except Exception as e:
             ai_diagnosis = f"AI 诊断失败：{str(e)}"
+            priority_topics = [k for k, _ in weak_points[:3]]
+    else:
+        priority_topics = [k for k, _ in weak_points[:3]]
 
     if not ai_diagnosis:
-        suggestions = [
+        suggestions = suggestions or [
             f"重点复习 {weak_points[0][0]}" if weak_points else "继续保持",
             "建议每天回顾错题本 10-15 分钟",
             "针对薄弱知识点进行专项练习",
         ]
 
+    # 从历史生成记录中查询进度对比
+    from sqlalchemy import desc
+    previous_analyses = db.query(AIGeneration).filter(
+        AIGeneration.user_id == user_id,
+        AIGeneration.type == "analysis"
+    ).order_by(desc(AIGeneration.created_at)).limit(5).all()
+
+    progress_trend = []
+    for pa in previous_analyses:
+        if pa.result and isinstance(pa.result, dict):
+            progress_trend.append({
+                "date": pa.created_at.isoformat() if pa.created_at else None,
+                "total_wrong": pa.result.get("total_wrong", 0),
+                "weak_count": len(pa.result.get("weak_points", [])),
+            })
+
     analysis = {
         "total_wrong": len(wrong_questions),
         "weak_points": [{"name": k, "count": v} for k, v in weak_points],
         "difficulty_distribution": difficulty_count,
+        "error_type_distribution": error_types,
+        "error_type_details": error_type_details,
         "ai_diagnosis": ai_diagnosis,
         "suggestions": suggestions,
-        "recommended_topics": [k for k, _ in weak_points[:3]],
+        "recommended_topics": priority_topics,
+        "progress_trend": progress_trend,
     }
 
     generation = AIGeneration(
@@ -422,6 +475,22 @@ async def generate_exam(
     exam_data = None
 
     if client:
+        # 计算难度比例（用户可指定，默认 3:5:2）
+        difficulty_dist = request.difficulty_distribution or {"easy": 0.3, "medium": 0.5, "hard": 0.2}
+        # 规范化：总和为 1
+        dist_sum = sum(difficulty_dist.values()) or 1.0
+        difficulty_dist = {k: v / dist_sum for k, v in difficulty_dist.items()}
+        target_counts = {
+            k: max(1, round(v * request.question_count)) if v > 0 else 0
+            for k, v in difficulty_dist.items()
+        }
+        # 修正总数
+        total_target = sum(target_counts.values())
+        if total_target != request.question_count:
+            diff = request.question_count - total_target
+            # 补/减到 medium
+            target_counts["medium"] = max(0, target_counts.get("medium", 0) + diff)
+
         # 使用真实 AI 生成试卷结构
         prompt = f"""你是一位资深出题专家。请根据以下要求生成一份试卷：
 
@@ -429,24 +498,26 @@ async def generate_exam(
 题目数量：{request.question_count} 道
 试卷总分数：{request.total_score} 分
 考试时长：{request.duration} 分钟
+难度分布：简单 {target_counts.get('easy', 0)} 道 / 中等 {target_counts.get('medium', 0)} 道 / 困难 {target_counts.get('hard', 0)} 道
 
 请从现有题库知识点出发，设计试卷的整体结构。返回 JSON 格式：
 {{
   "title": "试卷标题",
   "description": "试卷描述（涵盖的知识点说明）",
   "sections": [
-    {{"type": "single_choice", "count": 题目数, "score_per": 每题分数}},
-    {{"type": "multiple_choice", "count": 题目数, "score_per": 每题分数}},
-    {{"type": "fill_blank", "count": 题目数, "score_per": 每题分数}},
-    {{"type": "text", "count": 题目数, "score_per": 每题分数}}
+    {{"type": "single_choice", "difficulty": "easy", "count": 题目数, "score_per": 每题分数}},
+    {{"type": "multiple_choice", "difficulty": "medium", "count": 题目数, "score_per": 每题分数}},
+    {{"type": "fill_blank", "difficulty": "medium", "count": 题目数, "score_per": 每题分数}},
+    {{"type": "text", "difficulty": "hard", "count": 题目数, "score_per": 每题分数}}
   ]
 }}
 
 要求：
 1. 题目总数严格等于 {request.question_count}
-2. 各题型分数合理分配，总分严格等于 {request.total_score}
-3. 试卷标题有意义，反映知识点范围
-4. 只返回 JSON，不要任何解释文字"""
+2. 严格遵守难度分布要求
+3. 各题型分数合理分配（困难题分数高于简单题），总分严格等于 {request.total_score}
+4. 试卷标题有意义，反映知识点范围
+5. 只返回 JSON，不要任何解释文字"""
 
         try:
             result = await client.chat(
@@ -462,41 +533,65 @@ async def generate_exam(
             sections = json.loads(result['content'])
             title = sections.get("title", f"AI 智能组卷 - {', '.join(kps[:3])}")
 
-            # 根据 AI 生成的试卷结构从数据库选题
+            # 根据 AI 生成的试卷结构从数据库选题（严格按题型+难度）
             all_selected = []
             question_scores = {}
+            used_ids = set()
+
+            def _kp_filter(query):
+                if not kps:
+                    return query
+                # 多知识点 OR
+                filters = [cast(Question.knowledge_points, SqlString).contains(f'"{kp}"') for kp in kps]
+                return query.filter(or_(*filters))
+
             for section in sections.get("sections", []):
                 q_type = section.get("type", "single_choice")
+                section_difficulty = section.get("difficulty")
                 count = section.get("count", 0)
                 score_per = section.get("score_per", 5)
 
-                candidates = db.query(Question).filter(
-                    Question.type == q_type,
-                    cast(Question.knowledge_points, SqlString).contains(f'"{kps[0]}"')
-                ).all()
+                q_query = db.query(Question).filter(Question.type == q_type)
+                if section_difficulty:
+                    q_query = q_query.filter(Question.difficulty == section_difficulty)
+                q_query = _kp_filter(q_query)
+                candidates = q_query.filter(~Question.question_id.in_(used_ids or [""])).all()
 
-                # 如果匹配的不足，放宽条件
+                # 如果匹配不足，放宽难度限制
+                if len(candidates) < count and section_difficulty:
+                    q_query = db.query(Question).filter(Question.type == q_type)
+                    candidates = _kp_filter(q_query).filter(~Question.question_id.in_(used_ids or [""])).all()
+
+                # 若仍不足，放宽题型限制
                 if len(candidates) < count:
-                    candidates = db.query(Question).filter(
-                        Question.type == q_type
-                    ).all()
+                    q_query = _kp_filter(db.query(Question)).filter(~Question.question_id.in_(used_ids or [""]))
+                    candidates = q_query.all()
 
                 selected = candidates[:count]
                 for q in selected:
                     question_scores[str(q.question_id)] = score_per
+                    used_ids.add(q.question_id)
                 all_selected.extend(selected)
 
-                # 如果还是不够，补充其他题型题目
-                while len(all_selected) < request.question_count:
-                    extra = db.query(Question).filter(
-                        ~Question.question_id.in_([q.question_id for q in all_selected])
-                    ).first()
-                    if not extra:
-                        break
-                    question_scores[str(extra.question_id)] = request.total_score // request.question_count
-                    all_selected.append(extra)
+            # 如果还是不够，补充其他题目
+            while len(all_selected) < request.question_count:
+                extra = db.query(Question).filter(
+                    ~Question.question_id.in_(list(used_ids) or [""])
+                ).first()
+                if not extra:
+                    break
+                question_scores[str(extra.question_id)] = request.total_score // max(request.question_count, 1)
+                used_ids.add(extra.question_id)
+                all_selected.append(extra)
 
-            description = sections.get("description", f"涵盖知识点：{', '.join(kps)}")
+            # 难度实际分布统计
+            actual_dist = {"easy": 0, "medium": 0, "hard": 0}
+            for q in all_selected:
+                if q.difficulty in actual_dist:
+                    actual_dist[q.difficulty] += 1
+
+            description = sections.get("description", f"涵盖知识点：{', '.join(kps)}") + \
+                f"（难度分布：简单 {actual_dist['easy']} / 中等 {actual_dist['medium']} / 困难 {actual_dist['hard']}）"
             exam_data = {
                 "title": title,
                 "description": description,
@@ -504,6 +599,8 @@ async def generate_exam(
                 "total_score": request.total_score,
                 "question_ids": [q.question_id for q in all_selected],
                 "question_scores": question_scores,
+                "difficulty_distribution": actual_dist,
+                "target_distribution": target_counts,
                 "questions": [
                     {
                         "question_id": q.question_id,

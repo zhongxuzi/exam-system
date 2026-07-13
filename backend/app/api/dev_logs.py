@@ -127,3 +127,95 @@ async def delete_dev_log(
     db.delete(log)
     db.commit()
     return {"message": "删除成功"}
+
+
+@router.post("/sync-git")
+async def sync_git_commits(
+    limit: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("developer", "admin"))
+):
+    """从 Git 仓库同步最近的提交记录到 DevLog"""
+    try:
+        from git import Repo, InvalidGitRepositoryError
+    except ImportError:
+        raise HTTPException(status_code=500, detail="GitPython 未安装，请执行 pip install GitPython")
+
+    import os as _os
+    # 尝试查找项目 Git 根目录
+    candidates = [
+        _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "../../..")),
+        _os.getcwd(),
+    ]
+    repo = None
+    for path in candidates:
+        try:
+            repo = Repo(path, search_parent_directories=True)
+            break
+        except (InvalidGitRepositoryError, Exception):
+            continue
+
+    if not repo:
+        raise HTTPException(status_code=400, detail="未找到 Git 仓库")
+
+    try:
+        commits = list(repo.iter_commits(max_count=limit))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"读取 Git 提交失败：{str(e)}")
+
+    imported = 0
+    skipped = 0
+    for commit in commits:
+        commit_sha = commit.hexsha
+        # 检查是否已存在
+        existing = db.query(DevLog).filter(DevLog.commit_id == commit_sha).first()
+        if existing:
+            skipped += 1
+            continue
+
+        # 从提交消息猜测模块
+        message = (commit.message or "").strip()
+        first_line = message.split("\n")[0]
+        module = "other"
+        module_keywords = {
+            "question": ["题库", "question", "题目"],
+            "exam": ["考试", "exam", "试卷"],
+            "favorite": ["收藏", "favorite"],
+            "wrong_question": ["错题", "wrong"],
+            "plan": ["计划", "plan", "reminder"],
+            "social": ["社交", "social", "community", "帖", "讨论"],
+            "comment": ["批注", "comment", "评论"],
+            "analysis": ["分析", "analysis", "stats", "report"],
+            "ai": ["ai", "gpt", "llm", "chat"],
+        }
+        for mod, kws in module_keywords.items():
+            if any(kw.lower() in first_line.lower() for kw in kws):
+                module = mod
+                break
+
+        # 提取变更文件
+        try:
+            files = list(commit.stats.files.keys())[:20]
+        except Exception:
+            files = []
+
+        # 提交者名称
+        author_name = commit.author.name if commit.author else "unknown"
+
+        log = DevLog(
+            user_id=current_user.user_id,
+            module=module,
+            commit_id=commit_sha[:12],  # 短 SHA
+            files=files,
+            description=f"[{author_name}] {first_line[:200]}"
+        )
+        db.add(log)
+        imported += 1
+
+    db.commit()
+    return {
+        "message": f"同步完成：新增 {imported} 条，跳过 {skipped} 条（已存在）",
+        "imported": imported,
+        "skipped": skipped,
+        "total_scanned": len(commits)
+    }
