@@ -51,3 +51,9 @@ docker-compose.override.yml
 *.tmp
 *.cache
 *.db
+backend/dev.db
+backend/test.db
+
+# Playwright & Scripts
+scripts/node_modules/
+scripts/package-lock.json

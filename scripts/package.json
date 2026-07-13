@@ -1,0 +1,13 @@
+{
+  "name": "exam-system-scripts",
+  "version": "1.0.0",
+  "description": "项目辅助脚本 - 自动截图等",
+  "private": true,
+  "scripts": {
+    "screenshots": "node take-screenshots.js",
+    "postinstall": "npx playwright install chromium"
+  },
+  "devDependencies": {
+    "playwright": "^1.61.1"
+  }
+}

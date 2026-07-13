@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Hero](https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Modern%20online%20exam%20system%20dashboard%20UI%20design%2C%20clean%20minimalist%20interface%2C%20purple%20and%20blue%20gradient%20theme%2C%20statistics%20charts%2C%20AI%20assistant%20chat%20window%2C%20question%20bank%20cards%2C%20professional%20education%20platform%2C%20high%20detail%2C%204k&image_size=landscape_16_9)
+![Hero](docs/screenshots/01-dashboard.png)
 
 **一个功能完整、生产级部署的智能在线考试题库系统**
 
@@ -16,37 +16,126 @@
 
 ## 📸 界面预览
 
-> 以下为系统主要功能模块的界面示意图。实际部署后可替换为真实截图。
+> 以下均为项目真实截图（1440×900 · 2x DPR），由 [`scripts/take-screenshots.js`](scripts/take-screenshots.js) 自动生成。运行方式见 [scripts/README.md](scripts/README.md)。
+
+### 🔐 登录 & 仪表盘
 
 <table>
   <tr>
-    <td width="50%">
-      <b>📊 学习仪表盘</b><br/>
-      <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Learning%20dashboard%20UI%20mockup%20with%20line%20charts%20and%20progress%20bars%2C%20student%20statistics%2C%20knowledge%20mastery%20heatmap%2C%20purple%20accent%20color%2C%20modern%20web%20app%20design%2C%20clean%20layout&image_size=landscape_4_3" alt="Dashboard" />
+    <td width="50%" align="center">
+      <b>登录页面</b> · 深色渐变主题<br/>
+      <img src="docs/screenshots/18-login.png" alt="Login" />
     </td>
-    <td width="50%">
-      <b>🤖 AI 学习助手</b><br/>
-      <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20chat%20assistant%20interface%2C%20conversation%20bubbles%2C%20student%20asking%20math%20question%2C%20AI%20responding%20with%20detailed%20explanation%2C%20related%20questions%20sidebar%2C%20modern%20chatbot%20UI%20design&image_size=landscape_4_3" alt="AI Assistant" />
+    <td width="50%" align="center">
+      <b>学习仪表盘</b> · 实时统计与快捷入口<br/>
+      <img src="docs/screenshots/01-dashboard.png" alt="Dashboard" />
+    </td>
+  </tr>
+</table>
+
+### 📚 学习模块
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <b>题库管理</b> · 5 种题型 + Excel/Word 导入导出<br/>
+      <img src="docs/screenshots/02-question-bank.png" alt="Question Bank" />
+    </td>
+    <td width="50%" align="center">
+      <b>考试中心</b> · 限时考试 + 防作弊<br/>
+      <img src="docs/screenshots/03-exams.png" alt="Exams" />
     </td>
   </tr>
   <tr>
-    <td width="50%">
-      <b>📝 智能考试界面</b><br/>
-      <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Online%20exam%20taking%20interface%2C%20timer%20on%20top%20right%2C%20multiple%20choice%20questions%2C%20question%20navigation%20panel%2C%20submit%20button%2C%20clean%20academic%20UI%20design%2C%20blue%20theme&image_size=landscape_4_3" alt="Exam" />
+    <td width="50%" align="center">
+      <b>我的收藏</b> · 分页 + WebSocket 实时同步<br/>
+      <img src="docs/screenshots/04-favorites.png" alt="Favorites" />
     </td>
-    <td width="50%">
-      <b>📚 题库管理</b><br/>
-      <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Question%20bank%20management%20UI%2C%20list%20of%20questions%20with%20tags%20and%20difficulty%20badges%2C%20filter%20sidebar%2C%20import%20export%20buttons%2C%20teacher%20dashboard%2C%20professional%20design&image_size=landscape_4_3" alt="Question Bank" />
+    <td width="50%" align="center">
+      <b>错题本</b> · 自动记录 + 错题重练<br/>
+      <img src="docs/screenshots/05-wrong-questions.png" alt="Wrong Questions" />
     </td>
   </tr>
   <tr>
-    <td width="50%">
-      <b>❌ 错题本 & AI 诊断</b><br/>
-      <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Wrong%20questions%20review%20interface%2C%20mistake%20analysis%20cards%20with%20AI%20diagnosis%20report%2C%20error%20type%20classification%20chart%2C%20study%20recommendation%20panel%2C%20red%20and%20orange%20accents&image_size=landscape_4_3" alt="Wrong Questions" />
+    <td width="50%" align="center">
+      <b>学习计划</b> · 日历 + 邮件提醒<br/>
+      <img src="docs/screenshots/06-study-plan.png" alt="Study Plan" />
     </td>
-    <td width="50%">
-      <b>👥 学习社区</b><br/>
-      <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Student%20community%20forum%20UI%2C%20discussion%20posts%20cards%2C%20real-time%20notifications%20badge%2C%20user%20avatars%2C%20like%20and%20reply%20buttons%2C%20purple%20gradient%20header%2C%20modern%20social%20platform%20design&image_size=landscape_4_3" alt="Community" />
+    <td width="50%" align="center">
+      <b>知识点图谱</b> · 掌握度 + 智能推荐<br/>
+      <img src="docs/screenshots/09-knowledge-points.png" alt="Knowledge Points" />
+    </td>
+  </tr>
+</table>
+
+### 🤖 AI 智能模块
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <b>AI 学习助手</b> · 20 轮对话记忆 + 相关题目推荐<br/>
+      <img src="docs/screenshots/07-ai-assistant.png" alt="AI Assistant" />
+    </td>
+    <td width="50%" align="center">
+      <b>AI 配置中心</b> · 6 家服务商 + Fernet 加密<br/>
+      <img src="docs/screenshots/08-ai-config.png" alt="AI Config" />
+    </td>
+  </tr>
+</table>
+
+### 📊 数据分析
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <b>学习分析</b> · Chart.js 图表 + Redis 缓存<br/>
+      <img src="docs/screenshots/10-analytics.png" alt="Analytics" />
+    </td>
+    <td width="50%" align="center">
+      <b>成绩排名</b> · 班级/全站排行<br/>
+      <img src="docs/screenshots/11-ranking.png" alt="Ranking" />
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <b>学习报告</b> · 综合学习画像<br/>
+      <img src="docs/screenshots/12-report.png" alt="Report" width="70%" />
+    </td>
+  </tr>
+</table>
+
+### 💬 互动模块
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <b>学习社区</b> · WebSocket 实时推送<br/>
+      <img src="docs/screenshots/13-social.png" alt="Social" />
+    </td>
+    <td width="50%" align="center">
+      <b>教师批注</b> · 批注与反馈<br/>
+      <img src="docs/screenshots/14-comments.png" alt="Comments" />
+    </td>
+  </tr>
+</table>
+
+### ⚙️ 系统管理
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <b>用户管理</b> · RBAC 权限控制<br/>
+      <img src="docs/screenshots/16-admin-users.png" alt="Admin Users" />
+    </td>
+    <td width="50%" align="center">
+      <b>开发记录</b> · Git 提交同步 + 关键词搜索<br/>
+      <img src="docs/screenshots/15-dev-logs.png" alt="Dev Logs" />
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <b>个人中心</b> · 头像/简介/密码修改<br/>
+      <img src="docs/screenshots/17-profile.png" alt="Profile" width="70%" />
     </td>
   </tr>
 </table>
