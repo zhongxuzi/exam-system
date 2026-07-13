@@ -69,6 +69,14 @@ async def create_discussion(
     db.add(d)
     db.commit()
     db.refresh(d)
+    try:
+        from ..main import manager
+        await manager.send_to_user(current_user.user_id, {
+            "type": "post_created",
+            "data": {"post_id": d.discussion_id, "title": d.title[:50]}
+        })
+    except Exception:
+        pass
     return _to_discussion_response(d, {current_user.user_id: current_user})
 
 
@@ -220,6 +228,22 @@ async def add_reply(
     replies.append(reply)
     discussion.replies = replies
     db.commit()
+    try:
+        from ..main import manager
+        # 通知帖子作者
+        post_author_id = discussion.user_id
+        if post_author_id and post_author_id != current_user.user_id:
+            await manager.send_to_user(post_author_id, {
+                "type": "new_reply",
+                "data": {"post_id": discussion_id, "reply_id": reply["reply_id"], "author_name": current_user.name or "匿名"}
+            })
+        # 通知当前用户（同步更新）
+        await manager.send_to_user(current_user.user_id, {
+            "type": "reply_created",
+            "data": {"post_id": discussion_id}
+        })
+    except Exception:
+        pass
     return reply
 
 

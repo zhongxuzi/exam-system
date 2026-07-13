@@ -275,13 +275,52 @@ async def submit_exam(
     db.commit()
     db.refresh(record)
 
+    # 构建逐题结果
+    question_results = []
+    for qid, is_correct in correctness.items():
+        question = question_map.get(qid)
+        if not question:
+            continue
+        question_results.append({
+            "question_id": qid,
+            "content": question.content,
+            "type": question.type,
+            "difficulty": question.difficulty,
+            "options": question.options or [],
+            "user_answer": submit_data.answers.get(qid, ""),
+            "correct_answer": question.answer or "",
+            "is_correct": is_correct,
+            "score": question_scores.get(qid, 0),
+            "analysis": question.analysis or "",  # 解析
+            "knowledge_points": question.knowledge_points or [],
+        })
+
+    # 错题 WebSocket 广播
+    if wrong_count > 0:
+        try:
+            from ..main import manager
+            wrong_qs = db.query(WrongQuestion).filter(
+                WrongQuestion.exam_id == exam_id,
+                WrongQuestion.user_id == current_user.user_id
+            ).all()
+            await manager.send_to_user(current_user.user_id, {
+                "type": "wrong_questions_updated",
+                "data": {
+                    "count": len(wrong_qs),
+                    "exam_id": exam_id
+                }
+            })
+        except Exception:
+            pass
+
     return {
         "record_id": record.record_id,
         "score": score,
         "total_score": exam.total_score or 0,
         "correct_count": correct_count,
         "wrong_count": wrong_count,
-        "message": "提交成功"
+        "message": "提交成功",
+        "question_results": question_results
     }
 
 

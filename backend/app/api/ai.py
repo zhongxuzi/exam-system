@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+from typing import Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import cast, String as SqlString, or_
 from datetime import datetime, timedelta
@@ -695,4 +696,55 @@ async def generate_analysis(
     db.add(generation)
     db.commit()
 
-    return result
+    return {
+        "analysis": analysis,
+        "generation_id": generation_id,
+        "needs_review": True,
+        "review_status": "pending"
+    }
+
+
+@router.post("/review-analysis/{generation_id}")
+async def review_ai_analysis(
+    generation_id: str,
+    action: str,  # "approve" or "reject"
+    feedback: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """教师审核 AI 生成的解析"""
+    from ..auth import require_role
+    require_role(current_user, "admin", "teacher")
+    
+    generation = db.query(AIGeneration).filter(
+        AIGeneration.generation_id == generation_id
+    ).first()
+    if not generation:
+        raise HTTPException(status_code=404, detail="生成记录不存在")
+    
+    # 审核通过 - 将 analysis 写入 question
+    if action == "approve" and generation.result:
+        from ..models import Question
+        question_id = generation.result.get("question_id")
+        if question_id:
+            question = db.query(Question).filter(Question.question_id == question_id).first()
+            if question:
+                analysis_text = generation.result.get("analysis", {})
+                if isinstance(analysis_text, dict):
+                    analysis_text = analysis_text.get("content", str(analysis_text))
+                question.analysis = str(analysis_text)
+                db.commit()
+    
+    # 记录审核状态
+    generation.model = f"{generation.model}_reviewed_by_{current_user.user_id}_{action}"
+    generation.prompt = generation.prompt + f"\n[审核: {action}]"
+    if feedback:
+        generation.prompt += f"\n[反馈: {feedback}]"
+    db.commit()
+    
+    return {
+        "generation_id": generation_id,
+        "action": action,
+        "message": "审核通过" if action == "approve" else "已拒绝",
+        "question_updated": action == "approve"
+    }

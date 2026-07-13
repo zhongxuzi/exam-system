@@ -25,6 +25,7 @@ export default function ExamPage() {
   const [result, setResult] = useState(null)
   const [remaining, setRemaining] = useState(0)
   const [tabSwitchCount, setTabSwitchCount] = useState(0)
+  const [questionResults, setQuestionResults] = useState([])
 
   const timerRef = useRef(null)
   const startTimeRef = useRef(null)
@@ -139,6 +140,7 @@ export default function ExamPage() {
         duration
       })
       setResult(res.data)
+      setQuestionResults(res.data.question_results || [])
       if (timerRef.current) clearInterval(timerRef.current)
       if (auto) toast('时间到，已自动交卷', { icon: '⏰' })
       else toast.success('交卷成功')
@@ -306,41 +308,116 @@ export default function ExamPage() {
       </div>
 
       {result && (
-        <div className="fixed inset-0 z-50 bg-black bg-opacity-50 flex items-center justify-center p-4">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 backdrop-blur-sm overflow-y-auto py-8"
+        >
           <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md text-center"
+            initial={{ scale: 0.9, y: 20 }}
+            animate={{ scale: 1, y: 0 }}
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-4 overflow-hidden"
           >
-            <FiAward className="w-16 h-16 mx-auto text-yellow-500 mb-3" />
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">考试完成</h2>
-            <div className="text-5xl font-bold text-primary-600 my-4">
-              {result.score} <span className="text-lg text-gray-500">/ {result.total_score}</span>
-            </div>
-            <div className="flex justify-around text-sm text-gray-600 mt-4 mb-6">
-              <div className="flex items-center gap-1">
-                <FiCheckCircle className="w-4 h-4 text-green-500" />
-                正确 {result.correct_count}
+            {/* 结果头部 */}
+            <div className="bg-gradient-to-r from-indigo-500 to-purple-600 p-6 text-white text-center">
+              <div className="text-5xl font-bold mb-2">{result.score}</div>
+              <div className="text-lg opacity-90">总分 {result.total_score}</div>
+              <div className="flex justify-center gap-6 mt-4">
+                <div className="text-center">
+                  <div className="text-2xl font-bold">{result.correct_count}</div>
+                  <div className="text-sm opacity-80">正确</div>
+                </div>
+                <div className="w-px bg-white/30" />
+                <div className="text-center">
+                  <div className="text-2xl font-bold">{result.wrong_count}</div>
+                  <div className="text-sm opacity-80">错误</div>
+                </div>
+                <div className="w-px bg-white/30" />
+                <div className="text-center">
+                  <div className="text-2xl font-bold">{result.total_score > 0 ? Math.round(result.score / result.total_score * 100) : 0}%</div>
+                  <div className="text-sm opacity-80">正确率</div>
+                </div>
               </div>
-              <div className="flex items-center gap-1">
-                <FiXCircle className="w-4 h-4 text-red-500" />
-                错误 {result.wrong_count}
-              </div>
             </div>
-            <button
-              onClick={() => navigate('/exams')}
-              className="w-full py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700 flex items-center justify-center gap-2"
-            >
-              <FiArrowLeft className="w-4 h-4" /> 返回列表
-            </button>
-            <button
-              onClick={() => window.print()}
-              className="w-full py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 flex items-center justify-center gap-2 mt-2"
-            >
-              打印试卷
-            </button>
+
+            {/* 逐题结果 */}
+            <div className="p-6 space-y-4 max-h-[60vh] overflow-y-auto">
+              <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+                <svg className="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+                逐题详情
+              </h3>
+              {questionResults.map((q, index) => (
+                <div
+                  key={q.question_id}
+                  className={`p-4 rounded-xl border-2 transition-all ${
+                    q.is_correct
+                      ? 'border-green-200 bg-green-50'
+                      : 'border-red-200 bg-red-50'
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-white text-sm font-bold ${
+                      q.is_correct ? 'bg-green-500' : 'bg-red-500'
+                    }`}>
+                      {q.is_correct ? '✓' : '✗'}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="text-sm font-medium text-gray-500">第 {index + 1} 题</span>
+                        <span className="text-xs px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">
+                          {q.type === 'single_choice' ? '单选' : q.type === 'multiple_choice' ? '多选' : q.type === 'fill_blank' ? '填空' : q.type === 'text' ? '问答' : '编程'}
+                        </span>
+                        <span className={`text-xs px-1.5 py-0.5 rounded ${
+                          q.difficulty === 'easy' ? 'bg-green-100 text-green-600' :
+                          q.difficulty === 'medium' ? 'bg-yellow-100 text-yellow-600' :
+                          'bg-red-100 text-red-600'
+                        }`}>
+                          {q.difficulty === 'easy' ? '简单' : q.difficulty === 'medium' ? '中等' : '困难'}
+                        </span>
+                        <span className="text-xs text-gray-400 ml-auto">{q.score}分</span>
+                      </div>
+                      <p className="text-sm text-gray-800 mb-2 whitespace-pre-wrap">{q.content}</p>
+
+                      {/* 用户答案 vs 正确答案 */}
+                      <div className="grid grid-cols-2 gap-3 mt-2">
+                        <div className={`p-2 rounded-lg text-sm ${q.is_correct ? 'bg-green-100' : 'bg-red-100'}`}>
+                          <span className="text-xs font-medium text-gray-500 block mb-1">你的答案</span>
+                          <span className={q.is_correct ? 'text-green-700' : 'text-red-700'}>
+                            {q.user_answer || '(未作答)'}
+                          </span>
+                        </div>
+                        <div className="p-2 rounded-lg bg-green-100 text-sm">
+                          <span className="text-xs font-medium text-gray-500 block mb-1">正确答案</span>
+                          <span className="text-green-700">{q.correct_answer}</span>
+                        </div>
+                      </div>
+
+                      {/* 解析 */}
+                      {q.analysis && (
+                        <div className="mt-2 p-3 bg-indigo-50 rounded-lg border border-indigo-100">
+                          <div className="text-xs font-medium text-indigo-500 mb-1">📖 解析</div>
+                          <p className="text-sm text-gray-600 whitespace-pre-wrap">{q.analysis}</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* 底部按钮 */}
+            <div className="p-4 border-t border-gray-100 flex justify-end gap-3">
+              <button
+                onClick={() => navigate('/exams')}
+                className="px-6 py-2.5 bg-gradient-to-r from-indigo-500 to-purple-600 text-white rounded-xl hover:from-indigo-600 hover:to-purple-700 transition-all font-medium"
+              >
+                返回考试列表
+              </button>
+            </div>
           </motion.div>
-        </div>
+        </motion.div>
       )}
     </div>
   )

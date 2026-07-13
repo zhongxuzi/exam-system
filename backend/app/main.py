@@ -14,7 +14,7 @@ from .cache import redis_client, REDIS_AVAILABLE
 from .auth import get_current_user
 from .api import (
     auth, questions, favorites, wrong_questions, exams, plans,
-    ai, ai_config, stats, comments, knowledge_points, social, dev_logs, export
+    ai, ai_config, stats, comments, knowledge_points, social, dev_logs, export, groups
 )
 
 # Sentry 错误监控
@@ -112,7 +112,7 @@ routers = [
     auth.router, questions.router, favorites.router, wrong_questions.router,
     exams.router, plans.router, ai.router, ai_config.router, stats.router, comments.router,
     knowledge_points.router, social.router, dev_logs.router,
-    export.router,
+    export.router, groups.router,
 ]
 for r in routers:
     app.include_router(r)
