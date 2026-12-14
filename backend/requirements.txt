@@ -48,3 +48,7 @@ python-docx>=1.1.0
 
 # Git 集成
 GitPython>=3.1.40
+
+# 部署修复：main.py 直接 import jwt（PyJWT），pdf_export.py 需要 reportlab（原缺失导致干净安装无法启动）
+PyJWT>=2.8.0
+reportlab>=4.0.0
