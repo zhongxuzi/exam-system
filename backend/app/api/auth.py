@@ -15,8 +15,8 @@ class RoleUpdate(BaseModel):
 
 router = APIRouter(prefix="/auth", tags=["认证"])
 
-# 允许注册的角色白名单
-ALLOWED_REGISTER_ROLES = {"student", "teacher"}
+# 允许注册的角色白名单（教师账号由管理员创建，禁止自注册）
+ALLOWED_REGISTER_ROLES = {"student"}
 
 
 def _set_refresh_cookie(response: Response, refresh_token: str):

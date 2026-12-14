@@ -360,6 +360,9 @@ async def delete_exam(
     exam = db.query(Exam).filter(Exam.exam_id == exam_id).first()
     if not exam:
         raise HTTPException(status_code=404, detail="考试不存在")
+    # 先删除关联的成绩记录，避免外键约束错误
+    from ..models import ExamRecord
+    db.query(ExamRecord).filter(ExamRecord.exam_id == exam_id).delete()
     db.delete(exam)
     db.commit()
     return {"message": "删除成功"}

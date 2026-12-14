@@ -615,16 +615,15 @@ async def generate_exam(
 
             # 重复检测：检查与用户近期试卷的题目重复率
             if exam_data and exam_data.get("question_ids"):
-                from ..models import Exam, ExamQuestion
+                from ..models import Exam
                 recent_exams = db.query(Exam).filter(
                     Exam.created_by == current_user.user_id,
                     Exam.created_at >= datetime.utcnow() - timedelta(days=30)
                 ).all()
                 recent_question_ids = set()
                 for e in recent_exams:
-                    eqs = db.query(ExamQuestion).filter(ExamQuestion.exam_id == e.exam_id).all()
-                    for eq in eqs:
-                        recent_question_ids.add(eq.question_id)
+                    for qid in (e.question_ids or []):
+                        recent_question_ids.add(qid)
                 
                 if recent_question_ids:
                     current_ids = set(exam_data["question_ids"])

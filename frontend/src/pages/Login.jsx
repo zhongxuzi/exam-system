@@ -26,8 +26,6 @@ export default function Login() {
     }
   }
 
-  const fillTest = (e, p) => { setEmail(e); setPassword(p) }
-
   return (
     <div className="min-h-screen flex items-center justify-center relative overflow-hidden"
       style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 40%, #312e81 100%)' }}
@@ -134,29 +132,6 @@ export default function Login() {
               </Link>
             </p>
           </div>
-        </motion.div>
-
-        {/* 测试账号 */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.5 }}
-          className="mt-6 grid grid-cols-3 gap-2"
-        >
-          {[
-            { label: '管理员', email: 'admin@example.com', pwd: 'admin123', color: 'from-red-500/20 to-pink-500/20 border-red-500/20' },
-            { label: '教师', email: 'teacher@example.com', pwd: 'teacher123', color: 'from-blue-500/20 to-cyan-500/20 border-blue-500/20' },
-            { label: '学生', email: 'student@example.com', pwd: 'student123', color: 'from-green-500/20 to-emerald-500/20 border-green-500/20' },
-          ].map((t) => (
-            <button
-              key={t.label}
-              onClick={() => fillTest(t.email, t.pwd)}
-              className={`p-3 rounded-xl bg-gradient-to-br ${t.color} border backdrop-blur-sm hover:scale-105 transition-transform`}
-            >
-              <p className="text-xs font-semibold text-white">{t.label}</p>
-              <p className="text-[10px] text-indigo-200/40 mt-0.5 truncate">{t.email}</p>
-            </button>
-          ))}
         </motion.div>
       </motion.div>
     </div>

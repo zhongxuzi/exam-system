@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { FiClock, FiCheckCircle, FiXCircle, FiAward, FiArrowLeft } from 'react-icons/fi'
 import api from '../services/api'
@@ -16,6 +16,8 @@ const typeLabel = {
 export default function ExamPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const isPractice = searchParams.get('mode') === 'practice'
 
   const [exam, setExam] = useState(null)
   const [questions, setQuestions] = useState([])
@@ -26,6 +28,7 @@ export default function ExamPage() {
   const [remaining, setRemaining] = useState(0)
   const [tabSwitchCount, setTabSwitchCount] = useState(0)
   const [questionResults, setQuestionResults] = useState([])
+  const [practiceAnswers, setPracticeAnswers] = useState({})
 
   const timerRef = useRef(null)
   const startTimeRef = useRef(null)
@@ -40,8 +43,9 @@ export default function ExamPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
 
-  // 切屏检测
+  // 切屏检测（练习模式下不检测）
   useEffect(() => {
+    if (isPractice) return
     const handleVisibility = () => {
       if (document.hidden && !submittedRef.current && !result) {
         setTabSwitchCount(prev => {
@@ -58,35 +62,47 @@ export default function ExamPage() {
     }
     document.addEventListener('visibilitychange', handleVisibility)
     return () => document.removeEventListener('visibilitychange', handleVisibility)
-  }, [result])
+  }, [result, isPractice])
 
   const load = async () => {
     submittedRef.current = false
     setLoading(true)
     try {
-      const [examRes, qRes] = await Promise.all([
-        api.get(`/exams/${id}`),
-        api.get(`/exams/${id}/questions`, { params: { shuffle: true } })
-      ])
-      setExam(examRes.data)
-      setQuestions(Array.isArray(qRes.data) ? qRes.data : [])
-      const durationSec = (examRes.data?.duration || 0) * 60
-      setRemaining(durationSec)
-      startTimeRef.current = Date.now()
+      if (isPractice) {
+        // 练习模式：不限时，直接返回答案和解析
+        const res = await api.post(`/exams/${id}/practice`, {})
+        setExam({ exam_id: id, title: res.data?.title || '练习模式', duration: 0, total_score: 0 })
+        const qs = res.data?.questions || []
+        setQuestions(qs)
+        // 保存正确答案用于提交后对照
+        const ansMap = {}
+        qs.forEach(q => { ansMap[q.question_id] = q.answer })
+        setPracticeAnswers(ansMap)
+      } else {
+        const [examRes, qRes] = await Promise.all([
+          api.get(`/exams/${id}`),
+          api.get(`/exams/${id}/questions`, { params: { shuffle: true } })
+        ])
+        setExam(examRes.data)
+        setQuestions(Array.isArray(qRes.data) ? qRes.data : [])
+        const durationSec = (examRes.data?.duration || 0) * 60
+        setRemaining(durationSec)
+        startTimeRef.current = Date.now()
 
-      if (timerRef.current) clearInterval(timerRef.current)
-      timerRef.current = setInterval(() => {
-        setRemaining(prev => {
-          if (prev <= 1) {
-            clearInterval(timerRef.current)
-            if (!submittedRef.current) {
-              handleSubmit(true)
+        if (timerRef.current) clearInterval(timerRef.current)
+        timerRef.current = setInterval(() => {
+          setRemaining(prev => {
+            if (prev <= 1) {
+              clearInterval(timerRef.current)
+              if (!submittedRef.current) {
+                handleSubmit(true)
+              }
+              return 0
             }
-            return 0
-          }
-          return prev - 1
-        })
-      }, 1000)
+            return prev - 1
+          })
+        }, 1000)
+      }
     } catch (e) {} finally {
       setLoading(false)
     }
@@ -129,10 +145,45 @@ export default function ExamPage() {
 
   const handleSubmit = async (auto = false) => {
     if (submittedRef.current) return
-    if (!auto && !window.confirm('确定要交卷吗？')) return
+    if (!auto && !window.confirm(isPractice ? '确定要查看成绩吗？' : '确定要交卷吗？')) return
     submittedRef.current = true
     setSubmitting(true)
     const currentAnswers = answersRef.current
+
+    if (isPractice) {
+      // 练习模式：本地判分，不提交到服务器
+      let correct = 0
+      const results = questions.map(q => {
+        const userAns = currentAnswers[q.question_id] || ''
+        const correctAns = practiceAnswers[q.question_id] || q.answer || ''
+        const isCorrect = userAns.toString().trim().toLowerCase() === correctAns.toString().trim().toLowerCase()
+        if (isCorrect) correct++
+        return {
+          question_id: q.question_id,
+          content: q.content,
+          type: q.type,
+          difficulty: q.difficulty,
+          options: q.options || [],
+          user_answer: userAns,
+          correct_answer: correctAns,
+          is_correct: isCorrect,
+          score: 0,
+          analysis: q.analysis || '',
+          knowledge_points: q.knowledge_points || [],
+        }
+      })
+      setResult({
+        score: correct,
+        total_score: questions.length,
+        correct_count: correct,
+        wrong_count: questions.length - correct,
+        message: '练习完成',
+      })
+      setQuestionResults(results)
+      setSubmitting(false)
+      return
+    }
+
     const duration = Math.max(0, Math.floor((Date.now() - (startTimeRef.current || Date.now())) / 1000))
     try {
       const res = await api.post(`/exams/${id}/submit`, {
@@ -163,20 +214,25 @@ export default function ExamPage() {
     <div className="space-y-4 pb-24">
       <div className="sticky top-16 z-20 bg-white rounded-lg shadow p-4 flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">{exam.title}</h1>
+          <h1 className="text-xl font-bold text-gray-900">
+            {exam.title}
+            {isPractice && <span className="ml-2 text-sm px-2 py-0.5 bg-green-100 text-green-700 rounded-full">练习模式</span>}
+          </h1>
           <p className="text-sm text-gray-500">
-            共 {questions.length} 题 · 总分 {exam.total_score}
+            共 {questions.length} 题{!isPractice && ` · 总分 ${exam.total_score}`}
           </p>
         </div>
-        <div className="flex items-center gap-2 text-lg font-mono">
-          <FiClock className={`w-5 h-5 ${remaining < 60 ? 'text-red-500' : 'text-primary-600'}`} />
-          <span className={remaining < 60 ? 'text-red-500' : 'text-gray-900'}>
-            {formatTime(remaining)}
-          </span>
-          {tabSwitchCount > 0 && (
-            <span className="text-sm text-red-500 ml-4">切屏 {tabSwitchCount}/3</span>
-          )}
-        </div>
+        {!isPractice && (
+          <div className="flex items-center gap-2 text-lg font-mono">
+            <FiClock className={`w-5 h-5 ${remaining < 60 ? 'text-red-500' : 'text-primary-600'}`} />
+            <span className={remaining < 60 ? 'text-red-500' : 'text-gray-900'}>
+              {formatTime(remaining)}
+            </span>
+            {tabSwitchCount > 0 && (
+              <span className="text-sm text-red-500 ml-4">切屏 {tabSwitchCount}/3</span>
+            )}
+          </div>
+        )}
       </div>
 
       {questions.length === 0 ? (
@@ -303,7 +359,7 @@ export default function ExamPage() {
           disabled={submitting}
           className="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors disabled:opacity-50"
         >
-          {submitting ? '提交中...' : '交卷'}
+          {submitting ? '提交中...' : isPractice ? '查看成绩' : '交卷'}
         </button>
       </div>
 
