@@ -40,7 +40,7 @@ SEED_EMAILS = {
 TEST_EMAIL_PATTERNS = [
     "apitest", "dockertest", "directtest", "finaltest",
     "verify@test.com", "test@test.com", "audit_probe",
-    "@demo.local",  # seed_demo_data.py 创建的演示账号
+    "@demoapp.com",  # seed_demo_data.py 创建的演示账号
 ]
 
 

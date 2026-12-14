@@ -10,9 +10,9 @@
   python seed_demo_data.py --force   # 强制重建（先清理旧演示数据再创建）
 
 演示账号:
-  demo_admin@demo.local   / Demo@12345  (管理员)
-  demo_teacher@demo.local / Demo@12345  (教师)
-  demo_student@demo.local / Demo@12345  (学生)
+  demo_admin@demoapp.com   / Demo@12345  (管理员)
+  demo_teacher@demoapp.com / Demo@12345  (教师)
+  demo_student@demoapp.com / Demo@12345  (学生)
 
 清理方式:
   python clean_demo_data.py --execute
@@ -28,9 +28,9 @@ from app.models import User, Question, Exam
 from app.auth import get_password_hash
 
 DEMO_EMAILS = {
-    "demo_admin@demo.local": ("演示管理员", "admin"),
-    "demo_teacher@demo.local": ("演示教师", "teacher"),
-    "demo_student@demo.local": ("演示学生", "student"),
+    "demo_admin@demoapp.com": ("演示管理员", "admin"),
+    "demo_teacher@demoapp.com": ("演示教师", "teacher"),
+    "demo_student@demoapp.com": ("演示学生", "student"),
 }
 DEMO_PASSWORD = "Demo@12345"
 
@@ -62,7 +62,7 @@ def main():
     db = SessionLocal()
 
     # 检查是否已有演示数据
-    existing = db.query(User).filter(User.email.like("demo_%@demo.local")).count()
+    existing = db.query(User).filter(User.email.like("demo_%@demoapp.com")).count()
     if existing > 0:
         if not force:
             print(f"已存在 {existing} 个演示用户。使用 --force 重建。")
@@ -72,7 +72,7 @@ def main():
             print("清理旧演示数据...")
             from clean_demo_data import is_test_user
             all_users = db.query(User).all()
-            demo_ids = {u.user_id for u in all_users if u.email.endswith("@demo.local")}
+            demo_ids = {u.user_id for u in all_users if u.email.endswith("@demoapp.com")}
             for model in [Exam, Question]:
                 db.query(model).delete(synchronize_session=False)
             db.query(User).filter(User.user_id.in_(demo_ids)).delete(synchronize_session=False)
@@ -110,7 +110,7 @@ def main():
             subject=q_data["subject"],
             difficulty=q_data["difficulty"],
             analysis=q_data["analysis"],
-            created_by=users["demo_teacher@demo.local"].user_id,
+            created_by=users["demo_teacher@demoapp.com"].user_id,
         )
         db.add(q)
         questions.append(q)
@@ -118,7 +118,7 @@ def main():
     created["题目"] = f"{len(DEMO_QUESTIONS)} 道"
 
     # 创建演示考试
-    teacher = users["demo_teacher@demo.local"]
+    teacher = users["demo_teacher@demoapp.com"]
     for e_data in DEMO_EXAMS:
         exam = Exam(
             exam_id=str(uuid.uuid4()),
@@ -146,7 +146,7 @@ def main():
         print(f"  {email}  ({name} / {role})")
 
     print(f"\n清理方式: python clean_demo_data.py --execute")
-    print(f"  （clean_demo_data.py 已识别所有 @demo.local 邮箱为演示数据）")
+    print(f"  （clean_demo_data.py 已识别所有 @demoapp.com 邮箱为演示数据）")
 
 
 if __name__ == "__main__":
