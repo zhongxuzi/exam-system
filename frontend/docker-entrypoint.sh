@@ -1,17 +1,15 @@
 #!/bin/sh
-# Nginx 启动脚本：根据是否存在 SSL 证书选择配置
+# Nginx startup script: select config based on SSL certificate availability
 set -e
 
 SSL_CERT="/etc/nginx/ssl/fullchain.pem"
 SSL_KEY="/etc/nginx/ssl/privkey.pem"
 
 if [ -f "$SSL_CERT" ] && [ -f "$SSL_KEY" ]; then
-    # SSL 证书存在，使用生产配置（HTTPS）
-    echo "[nginx-init] 检测到 SSL 证书，启用 HTTPS 配置"
+    echo "[nginx-init] SSL certificates detected, enabling HTTPS config"
     cp /etc/nginx/conf.d/default.conf.template /etc/nginx/conf.d/default.conf
 else
-    # 无证书，使用简单 HTTP 配置
-    echo "[nginx-init] 未检测到 SSL 证书，使用 HTTP 配置"
+    echo "[nginx-init] No SSL certificates detected, using HTTP config"
     cat > /etc/nginx/conf.d/default.conf <<'EOF'
 server {
     listen 80;
@@ -33,7 +31,8 @@ server {
         }
     }
 
-    location /api {
+    location /api/ {
+        rewrite ^/api/(.*)$ /$1 break;
         proxy_pass http://backend:8100;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -58,7 +57,7 @@ server {
     }
 
     gzip on;
-    gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript;
+    gzip_types text/plain text/css application/json application/javascript text/xml application/xml+rss text/javascript;
     gzip_min_length 1024;
     gzip_comp_level 6;
 }
