@@ -49,6 +49,14 @@ function ProtectedRoute({ children }) {
   return children
 }
 
+function RoleRoute({ roles, children }) {
+  const { user } = useAuthStore()
+  if (!user || !roles.includes(user.role)) {
+    return <Navigate to="/" replace />
+  }
+  return children
+}
+
 class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props)
@@ -109,11 +117,11 @@ function App() {
           <Route path="comments" element={<Suspense fallback={<LoadingFallback />}><Comments /></Suspense>} />
           <Route path="knowledge-points" element={<Suspense fallback={<LoadingFallback />}><KnowledgePoints /></Suspense>} />
           <Route path="social" element={<Suspense fallback={<LoadingFallback />}><Social /></Suspense>} />
-          <Route path="dev-logs" element={<Suspense fallback={<LoadingFallback />}><DevLogs /></Suspense>} />
-          <Route path="admin/users" element={<Suspense fallback={<LoadingFallback />}><AdminUsers /></Suspense>} />
+          <Route path="dev-logs" element={<RoleRoute roles={['admin', 'developer']}><Suspense fallback={<LoadingFallback />}><DevLogs /></Suspense></RoleRoute>} />
+          <Route path="admin/users" element={<RoleRoute roles={['admin', 'developer']}><Suspense fallback={<LoadingFallback />}><AdminUsers /></Suspense></RoleRoute>} />
           <Route path="ranking" element={<Suspense fallback={<LoadingFallback />}><Ranking /></Suspense>} />
           <Route path="report" element={<Suspense fallback={<LoadingFallback />}><Report /></Suspense>} />
-          <Route path="ai-config" element={<Suspense fallback={<LoadingFallback />}><AIConfig /></Suspense>} />
+          <Route path="ai-config" element={<RoleRoute roles={['admin', 'developer']}><Suspense fallback={<LoadingFallback />}><AIConfig /></Suspense></RoleRoute>} />
           <Route path="profile" element={<Suspense fallback={<LoadingFallback />}><Profile /></Suspense>} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

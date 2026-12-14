@@ -6,7 +6,7 @@ import io
 
 from ..database import get_db
 from ..models import Exam, ExamRecord, Question, User, WrongQuestion
-from ..auth import get_current_user
+from ..auth import get_current_user, require_role
 from ..pdf_export import generate_exam_pdf, generate_wrong_questions_pdf
 
 router = APIRouter(prefix="/export", tags=["导出"])
@@ -91,9 +91,9 @@ async def export_wrong_questions_pdf(
 @router.get("/dev-logs/pdf")
 async def export_dev_logs_pdf_endpoint(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_role("developer", "admin"))
 ):
-    """导出开发记录 PDF"""
+    """导出开发记录 PDF（仅管理员/开发者）"""
     from ..models import DevLog
     from ..pdf_export import generate_dev_logs_pdf
 

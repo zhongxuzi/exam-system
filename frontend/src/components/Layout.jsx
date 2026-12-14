@@ -19,7 +19,7 @@ const allNavItems = [
   { path: '/wrong-questions', icon: FiXCircle, label: '错题本', roles: ['*'], category: '学习' },
   { path: '/study-plan', icon: FiCalendar, label: '学习计划', roles: ['*'], category: '学习' },
   { path: '/ai-assistant', icon: FiMessageSquare, label: 'AI 助手', roles: ['*'], category: '智能' },
-  { path: '/ai-config', icon: FiCpu, label: 'AI 配置', roles: ['*'], category: '智能' },
+  { path: '/ai-config', icon: FiCpu, label: 'AI 配置', roles: ['admin', 'developer'], category: '智能' },
   { path: '/knowledge-points', icon: FiMap, label: '知识点图谱', roles: ['*'], category: '智能' },
   { path: '/analytics', icon: FiBarChart2, label: '学习分析', roles: ['*'], category: '数据' },
   { path: '/ranking', icon: FiAward, label: '成绩排名', roles: ['*'], category: '数据' },
@@ -27,7 +27,7 @@ const allNavItems = [
   { path: '/comments', icon: FiMessageCircle, label: '教师批注', roles: ['*'], category: '互动' },
   { path: '/social', icon: FiShare2, label: '学习社区', roles: ['*'], category: '互动' },
   { path: '/admin/users', icon: FiUsers, label: '用户管理', roles: ['admin', 'developer'], category: '系统' },
-  { path: '/dev-logs', icon: FiCode, label: '开发记录', roles: ['*'], category: '系统' },
+  { path: '/dev-logs', icon: FiCode, label: '开发记录', roles: ['admin', 'developer'], category: '系统' },
 ]
 
 const categoryOrder = ['概览', '学习', '智能', '数据', '互动', '系统']

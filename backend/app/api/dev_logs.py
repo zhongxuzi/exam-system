@@ -30,9 +30,9 @@ async def get_dev_logs(
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_role("developer", "admin"))
 ):
-    """获取开发日志（所有登录用户可查看）"""
+    """获取开发日志（仅管理员/开发者可查看）"""
     query = db.query(DevLog)
     if module:
         query = query.filter(DevLog.module == module)
@@ -106,7 +106,7 @@ async def export_dev_logs(
 async def get_dev_log(
     log_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_role("developer", "admin"))
 ):
     log = db.query(DevLog).filter(DevLog.log_id == log_id).first()
     if not log:
